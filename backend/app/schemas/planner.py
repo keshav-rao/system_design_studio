@@ -235,6 +235,9 @@ class DesignSnapshot(BaseModel):
     architecture_ir: dict[str, Any] | None = Field(
         default=None, description="Canonical ArchitectureIR JSON snapshot"
     )
+    adrs: list[dict[str, Any]] | None = Field(
+        default=None, description="Synthesized Architecture Decision Records (ADRs)"
+    )
 
 
 class DesignVersionResponse(DesignSnapshot):

@@ -120,8 +120,14 @@ async def get_project(
     response_model=InterviewResponse,
     summary="Conduct requirements interview (fixed + adaptive questioning)",
 )
+@router.post(
+    "/{project_id}/interview",
+    response_model=InterviewResponse,
+    summary="Conduct requirements interview for a specific project",
+)
 async def conduct_interview(
     req: InterviewRequest,
+    project_id: uuid.UUID | None = None,
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> InterviewResponse:
     return planner_service.interview(req)

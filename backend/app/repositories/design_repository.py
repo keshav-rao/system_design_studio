@@ -277,6 +277,11 @@ class DesignRepository:
                 for i in design.issues
             ],
             architecture_ir=design.architecture_ir,
+            adrs=(
+                design.architecture_ir.get("adrs")
+                if isinstance(design.architecture_ir, dict)
+                else None
+            ),
         )
 
     @classmethod

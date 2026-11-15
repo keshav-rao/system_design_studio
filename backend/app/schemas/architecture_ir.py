@@ -288,6 +288,10 @@ class ArchitectureIR(BaseModel):
         default_factory=DesignRequirements,
         description="Non-functional requirements satisfied by this design",
     )
+    adrs: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Synthesized Architecture Decision Records (ADRs)",
+    )
 
     # Decoupled visual canvas coordinates: { component_id: {"x": 100.0, "y": 200.0} }
     layout_metadata: dict[str, dict[str, float]] = Field(

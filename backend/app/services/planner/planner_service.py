@@ -136,6 +136,7 @@ class PlannerService:
                 "title": proposal_data.get("title") or "",
                 "validation_issues": state.get("validation_issues", []),
                 "architecture_ir": state.get("architecture_ir"),
+                "adrs": state.get("adrs"),
             }
         )
         self._link_node_evidence(snapshot)

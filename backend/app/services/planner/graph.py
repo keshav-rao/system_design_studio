@@ -320,10 +320,12 @@ class ArchitecturePlannerGraph:
         adrs = self.adr_service.generate_adrs_for_architecture(
             ir, evidence_pool=evidence_objs
         )
+        serialized_adrs = [a.model_dump(mode="json") for a in adrs]
+        ir.adrs = serialized_adrs
 
         return {
             "architecture_ir": ir.model_dump(mode="json"),
-            "adrs": [a.model_dump(mode="json") for a in adrs],
+            "adrs": serialized_adrs,
         }
 
     # -----------------------------------------------------------------------

@@ -70,7 +70,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.52,
+      "latency_ms": 0.45,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -85,7 +85,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.25,
+      "latency_ms": 0.22,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -175,7 +175,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.12,
+      "latency_ms": 0.14,
       "validation_errors": [],
       "validation_warnings": [
         "Design expects high traffic (QPS=500, users=100000) but has no cache layer in front of the database."
@@ -241,7 +241,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -256,7 +256,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 83.3,
-      "latency_ms": 0.21,
+      "latency_ms": 0.19,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -301,7 +301,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 83.3,
-      "latency_ms": 0.2,
+      "latency_ms": 0.19,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -331,7 +331,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -361,7 +361,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.11,
+      "latency_ms": 0.12,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -376,7 +376,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 83.3,
-      "latency_ms": 0.2,
+      "latency_ms": 0.19,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -406,7 +406,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 80.0,
-      "latency_ms": 0.18,
+      "latency_ms": 0.14,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -421,7 +421,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 83.3,
-      "latency_ms": 0.57,
+      "latency_ms": 0.2,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -436,7 +436,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.47,
+      "latency_ms": 0.2,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -451,7 +451,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.23,
+      "latency_ms": 0.14,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -466,7 +466,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.19,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -481,7 +481,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.19,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -496,7 +496,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.13,
+      "latency_ms": 0.12,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -511,7 +511,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.12,
+      "latency_ms": 0.11,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -526,7 +526,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.18,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -541,7 +541,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.22,
+      "latency_ms": 0.2,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -556,7 +556,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -586,7 +586,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.15,
+      "latency_ms": 0.14,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -601,7 +601,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -616,7 +616,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.14,
+      "latency_ms": 0.18,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -678,7 +678,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.18,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -843,7 +843,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.18,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -933,7 +933,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.21,
+      "latency_ms": 0.14,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -948,7 +948,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.14,
+      "latency_ms": 0.09,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -963,7 +963,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.1,
+      "latency_ms": 0.09,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -978,7 +978,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.19,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -993,7 +993,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.18,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1008,7 +1008,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.16,
+      "latency_ms": 0.14,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1023,7 +1023,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.19,
+      "latency_ms": 0.17,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1038,7 +1038,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.14,
+      "latency_ms": 0.13,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1130,7 +1130,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1145,7 +1145,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1160,7 +1160,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.23,
+      "latency_ms": 0.19,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1175,7 +1175,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1205,7 +1205,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.2,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1220,7 +1220,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1325,7 +1325,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.19,
+      "latency_ms": 0.18,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1340,7 +1340,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1415,7 +1415,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.11,
+      "latency_ms": 0.09,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1430,7 +1430,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.2,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1445,7 +1445,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1460,7 +1460,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1475,7 +1475,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.17,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1535,7 +1535,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.19,
+      "latency_ms": 0.16,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1550,7 +1550,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.23,
+      "latency_ms": 0.09,
       "validation_errors": [],
       "validation_warnings": []
     },
@@ -1565,7 +1565,7 @@
       "total_rules_count": 16,
       "overengineering_detected": false,
       "requirement_coverage_pct": 100.0,
-      "latency_ms": 0.23,
+      "latency_ms": 0.13,
       "validation_errors": [],
       "validation_warnings": []
     }
