@@ -7,9 +7,13 @@ import type {
   DesignNode,
   DesignEdge,
   DesignDiff,
+  ArchitecturePerspective,
+  ArchitecturePatchRequest,
+  PatchResultResponse,
 } from '../types/api'
 import type { ComponentItem } from '../types/catalog'
 import { ARCH_TEMPLATES, DEFAULT_TEMPLATE } from '../data/archTemplates'
+import { api } from '../api/client'
 
 // ── View Enum ────────────────────────────────────────────────────────────────
 
@@ -55,6 +59,7 @@ interface StudioState {
 
   // UI state
   view: AppView
+  activePerspective: ArchitecturePerspective
   activeCanvasTab: CanvasTab
   selectedNodeId: string | null
   sidebarOpen: boolean
@@ -65,6 +70,9 @@ interface StudioState {
   setProjects: (projects: ProjectResponse[]) => void
   selectProject: (project: ProjectResponse) => void
   loadTemplate: (templateId?: string) => void
+  setPerspective: (perspective: ArchitecturePerspective) => void
+  applyPatch: (req: ArchitecturePatchRequest) => Promise<PatchResultResponse | null>
+  updateNodePositions: (positions: Record<string, { x: number; y: number }>) => void
 
   setAppDescription: (desc: string) => void
   setInterviewState: (q: InterviewQuestion[], a: InterviewAnswer[], completed: boolean) => void
@@ -94,7 +102,7 @@ interface StudioState {
 
 // ── Store ────────────────────────────────────────────────────────────────────
 
-export const useStudioStore = create<StudioState>()((set) => ({
+export const useStudioStore = create<StudioState>()((set, get) => ({
   catalog: [],
   catalogLoaded: false,
   projects: [],
@@ -114,6 +122,7 @@ export const useStudioStore = create<StudioState>()((set) => ({
   canvasEdges: DEFAULT_TEMPLATE.edges,
 
   view: 'overview',
+  activePerspective: 'container',
   activeCanvasTab: 'component',
   selectedNodeId: null,
   sidebarOpen: true,
@@ -224,7 +233,39 @@ export const useStudioStore = create<StudioState>()((set) => ({
 
   // UI
   setView: (v) => set({ view: v }),
+  setPerspective: (p) => set({ activePerspective: p }),
   setCanvasTab: (t) => set({ activeCanvasTab: t }),
   setSelectedNode: (id) => set({ selectedNodeId: id }),
   setSidebarOpen: (v) => set({ sidebarOpen: v }),
+
+  // Incremental Patch Engine
+  applyPatch: async (req) => {
+    const { activeProject } = get()
+    if (!activeProject) {
+      console.warn('Cannot apply patch: no active project')
+      return null
+    }
+    try {
+      const res = await api.patchArchitecture(activeProject.id, req)
+      set({
+        activeDesign: res.design,
+        redesignDiff: res.diff,
+        canvasNodes: res.design.nodes,
+        canvasEdges: res.design.edges,
+      })
+      return res
+    } catch (err: any) {
+      console.error('Failed to apply architecture patch:', err)
+      set({ generateError: err?.message || 'Failed to apply patch' })
+      return null
+    }
+  },
+
+  updateNodePositions: (positions) =>
+    set((s) => ({
+      canvasNodes: s.canvasNodes.map((n) => {
+        const pos = positions[n.id]
+        return pos ? { ...n, position: pos } : n
+      }),
+    })),
 }))

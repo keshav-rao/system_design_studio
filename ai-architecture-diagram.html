@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enterprise Cloud-Native RAG System Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: #020617;
+      min-height: 100vh;
+      padding: 2rem;
+      color: white;
+    }
+    
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      margin-bottom: 2rem;
+    }
+    
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+    
+    .pulse-dot {
+      width: 12px;
+      height: 12px;
+      background: #22d3ee;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      margin-left: 1.75rem;
+    }
+    
+    .diagram-container {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 1rem;
+      border: 1px solid #1e293b;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+    
+    svg {
+      width: 100%;
+      min-width: 1100px;
+      display: block;
+    }
+    
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.25rem;
+      margin-top: 2rem;
+    }
+    
+    .card {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 0.75rem;
+      border: 1px solid #1e293b;
+      padding: 1.25rem;
+    }
+    
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    
+    .card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+    
+    .card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    
+    .card ul {
+      list-style: none;
+      color: #94a3b8;
+      font-size: 0.75rem;
+    }
+    
+    .card li {
+      margin-bottom: 0.4rem;
+      line-height: 1.4;
+    }
+    
+    .footer {
+      text-align: center;
+      margin-top: 2rem;
+      color: #475569;
+      font-size: 0.75rem;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      margin-left: auto;
+      flex-shrink: 0;
+      align-items: center;
+    }
+    .toolbar-toggle {
+      background: transparent;
+      border: none;
+      color: #475569;
+      cursor: pointer;
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.375rem;
+      transition: color 0.2s, background 0.2s;
+    }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions {
+      display: none;
+      gap: 0.5rem;
+    }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.375rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .toolbar-actions button:hover {
+      background: rgba(51, 65, 85, 0.8);
+      color: white;
+      border-color: #475569;
+    }
+
+    @media print {
+      body { background: #020617; padding: 1rem; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>Enterprise RAG Assistant Architecture</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">Cloud-Native End-to-End Generative AI Pipeline &bull; Low-Latency Semantic Retrieval &bull; Resilient Inference Mesh</p>
+    </div>
+
+    <!-- Diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 1160 820" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <marker id="arrowhead-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee" />
+          </marker>
+          <marker id="arrowhead-rose" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#fb7185" />
+          </marker>
+          <marker id="arrowhead-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#34d399" />
+          </marker>
+          <marker id="arrowhead-violet" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa" />
+          </marker>
+        </defs>
+
+        <!-- Background grid -->
+        <rect width="1160" height="820" fill="url(#grid)" />
+
+        <!-- BOUNDARY CONTAINERS -->
+        <!-- VPC / Cloud Region boundary -->
+        <rect x="230" y="25" width="905" height="690" rx="12" fill="transparent" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="8,4"/>
+        <text x="250" y="50" fill="#fbbf24" font-size="10" font-weight="600" letter-spacing="0.05em">MANAGED CLOUD VPC (PRIMARY REGION)</text>
+
+        <!-- DMZ / Ingress Security Perimeter -->
+        <rect x="250" y="70" width="160" height="390" rx="8" fill="rgba(136, 19, 55, 0.08)" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="4,4"/>
+        <text x="262" y="92" fill="#fb7185" font-size="9" font-weight="600">INGRESS &amp; AUTH</text>
+
+        <!-- RAG Core Application Mesh -->
+        <rect x="440" y="70" width="370" height="420" rx="8" fill="rgba(6, 78, 59, 0.08)" stroke="#34d399" stroke-width="1.2" stroke-dasharray="4,4"/>
+        <text x="455" y="92" fill="#34d399" font-size="9" font-weight="600">APPLICATION &amp; RETRIEVAL MESH (EKS / GKE)</text>
+
+        <!-- Knowledge & Retrieval Tier -->
+        <rect x="840" y="70" width="275" height="420" rx="8" fill="rgba(76, 29, 149, 0.08)" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="4,4"/>
+        <text x="855" y="92" fill="#a78bfa" font-size="9" font-weight="600">DATA STORES &amp; VECTOR SEARCH</text>
+
+        <!-- Ingestion & Observability Plane -->
+        <rect x="250" y="520" width="865" height="175" rx="8" fill="rgba(30, 41, 59, 0.18)" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,4"/>
+        <text x="265" y="542" fill="#94a3b8" font-size="9" font-weight="600">BACKGROUND INGESTION &amp; LLM OBSERVABILITY PLANE</text>
+
+        <!-- CONNECTION PATHS & ARROWS (Drawn first so boxes mask them) -->
+        <!-- Client -> CloudFront -->
+        <path d="M 180 145 L 260 145" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead-cyan)"/>
+        <!-- CloudFront -> WAF/Gateway -->
+        <path d="M 335 180 L 335 240" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+        <!-- API Gateway -> Semantic Cache -->
+        <path d="M 410 270 L 470 170" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <!-- API Gateway -> RAG Orchestrator -->
+        <path d="M 410 270 L 470 270" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <!-- RAG Orchestrator -> Guardrails -->
+        <path d="M 550 305 L 550 370" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+        <!-- Guardrails -> Query Rewriter -->
+        <path d="M 630 405 L 670 405" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <!-- Query Rewriter -> Embedding & Re-ranker -->
+        <path d="M 745 375 L 745 305" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <!-- Embedding & Re-ranker -> Vector DB -->
+        <path d="M 820 270 L 860 175" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead-violet)"/>
+        <!-- RAG Orchestrator -> Primary LLM Gateway -->
+        <path d="M 820 270 L 860 270" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <!-- LLM Gateway -> Session DB -->
+        <path d="M 945 305 L 945 375" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead-violet)"/>
+        <!-- Event Bus -> Kafka to Ingestion -->
+        <path d="M 400 585 L 450 585" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <!-- Doc Ingestion -> Ingestion Embeddings -->
+        <path d="M 600 585 L 660 585" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <!-- Ingestion Embeddings -> Vector DB Upsert -->
+        <path d="M 740 550 L 740 515 L 945 515 L 945 205" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#arrowhead-violet)"/>
+        <!-- Observability Trace Collector -->
+        <path d="M 870 585 L 920 585" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- COMPONENT NODES -->
+        <!-- 1. Client Tier (External) -->
+        <rect x="30" y="115" width="150" height="65" rx="6" fill="#0f172a"/>
+        <rect x="30" y="115" width="150" height="65" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="105" y="142" fill="white" font-size="11" font-weight="600" text-anchor="middle">Chat &amp; Web UI</text>
+        <text x="105" y="160" fill="#94a3b8" font-size="9" text-anchor="middle">Next.js / WebSocket Client</text>
+
+        <rect x="30" y="240" width="150" height="65" rx="6" fill="#0f172a"/>
+        <rect x="30" y="240" width="150" height="65" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="105" y="267" fill="white" font-size="11" font-weight="600" text-anchor="middle">Corporate IdP</text>
+        <text x="105" y="285" fill="#94a3b8" font-size="9" text-anchor="middle">Okta / Entra ID (OIDC)</text>
+
+        <!-- 2. Ingress & Auth Perimeter -->
+        <rect x="260" y="115" width="150" height="65" rx="6" fill="#0f172a"/>
+        <rect x="260" y="115" width="150" height="65" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="335" y="142" fill="white" font-size="11" font-weight="600" text-anchor="middle">CloudFront / CDN</text>
+        <text x="335" y="160" fill="#94a3b8" font-size="9" text-anchor="middle">Edge TLS &amp; Asset Cache</text>
+
+        <rect x="260" y="240" width="150" height="65" rx="6" fill="#0f172a"/>
+        <rect x="260" y="240" width="150" height="65" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="335" y="267" fill="white" font-size="11" font-weight="600" text-anchor="middle">WAF &amp; API Gateway</text>
+        <text x="335" y="285" fill="#94a3b8" font-size="9" text-anchor="middle">Rate Limit &bull; JWT Validation</text>
+
+        <!-- 3. RAG Core Application Mesh -->
+        <rect x="470" y="115" width="160" height="65" rx="6" fill="#0f172a"/>
+        <rect x="470" y="115" width="160" height="65" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="550" y="142" fill="white" font-size="11" font-weight="600" text-anchor="middle">Semantic Cache</text>
+        <text x="550" y="160" fill="#94a3b8" font-size="9" text-anchor="middle">Redis VL / Exact Hash</text>
+
+        <rect x="470" y="240" width="160" height="65" rx="6" fill="#0f172a"/>
+        <rect x="470" y="240" width="160" height="65" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="550" y="267" fill="white" font-size="11" font-weight="600" text-anchor="middle">RAG Orchestrator</text>
+        <text x="550" y="285" fill="#94a3b8" font-size="9" text-anchor="middle">LangGraph / FastApi Service</text>
+
+        <rect x="470" y="370" width="160" height="65" rx="6" fill="#0f172a"/>
+        <rect x="470" y="370" width="160" height="65" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="550" y="397" fill="white" font-size="11" font-weight="600" text-anchor="middle">Guardrail Filter</text>
+        <text x="550" y="415" fill="#94a3b8" font-size="9" text-anchor="middle">NeMo / Llama-Guard / PII</text>
+
+        <rect x="670" y="370" width="150" height="65" rx="6" fill="#0f172a"/>
+        <rect x="670" y="370" width="150" height="65" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="745" y="397" fill="white" font-size="11" font-weight="600" text-anchor="middle">Query Transformation</text>
+        <text x="745" y="415" fill="#94a3b8" font-size="9" text-anchor="middle">HyDE &bull; Sub-query Router</text>
+
+        <rect x="670" y="240" width="150" height="65" rx="6" fill="#0f172a"/>
+        <rect x="670" y="240" width="150" height="65" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="745" y="267" fill="white" font-size="11" font-weight="600" text-anchor="middle">Cross-Encoder Re-rank</text>
+        <text x="745" y="285" fill="#94a3b8" font-size="9" text-anchor="middle">Cohere / BGE Re-ranker</text>
+
+        <!-- 4. Data Stores & Inference Tier -->
+        <rect x="860" y="115" width="170" height="90" rx="6" fill="#0f172a"/>
+        <rect x="860" y="115" width="170" height="90" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="945" y="145" fill="white" font-size="11" font-weight="600" text-anchor="middle">Vector Database</text>
+        <text x="945" y="165" fill="#94a3b8" font-size="9" text-anchor="middle">Pinecone / pgvector / Qdrant</text>
+        <text x="945" y="183" fill="#a78bfa" font-size="8" text-anchor="middle">HNSW Index &bull; Hybrid Search</text>
+
+        <rect x="860" y="240" width="170" height="65" rx="6" fill="#0f172a"/>
+        <rect x="860" y="240" width="170" height="65" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="945" y="267" fill="white" font-size="11" font-weight="600" text-anchor="middle">LLM Inference Gateway</text>
+        <text x="945" y="285" fill="#94a3b8" font-size="9" text-anchor="middle">Bedrock / Vertex / OpenAI</text>
+
+        <rect x="860" y="370" width="170" height="65" rx="6" fill="#0f172a"/>
+        <rect x="860" y="370" width="170" height="65" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="945" y="397" fill="white" font-size="11" font-weight="600" text-anchor="middle">Conversation &amp; State</text>
+        <text x="945" y="415" fill="#94a3b8" font-size="9" text-anchor="middle">PostgreSQL / DynamoDB</text>
+
+        <!-- 5. Background Pipeline / Ingestion & Ops -->
+        <!-- Message Bus connector -->
+        <rect x="270" y="565" width="130" height="35" rx="4" fill="#0f172a"/>
+        <rect x="270" y="565" width="130" height="35" rx="4" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1"/>
+        <text x="335" y="583" fill="#fb923c" font-size="9" font-weight="600" text-anchor="middle">Doc Ingestion Queue</text>
+        <text x="335" y="594" fill="#94a3b8" font-size="7" text-anchor="middle">Kafka / Amazon SQS</text>
+
+        <rect x="450" y="555" width="150" height="60" rx="6" fill="#0f172a"/>
+        <rect x="450" y="555" width="150" height="60" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="525" y="580" fill="white" font-size="11" font-weight="600" text-anchor="middle">Chunking &amp; Parse</text>
+        <text x="525" y="598" fill="#94a3b8" font-size="9" text-anchor="middle">Unstructured / LlamaParse</text>
+
+        <rect x="660" y="555" width="150" height="60" rx="6" fill="#0f172a"/>
+        <rect x="660" y="555" width="150" height="60" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="735" y="580" fill="white" font-size="11" font-weight="600" text-anchor="middle">Embedding Generator</text>
+        <text x="735" y="598" fill="#94a3b8" font-size="9" text-anchor="middle">text-embedding-3 / GTE</text>
+
+        <rect x="920" y="555" width="170" height="60" rx="6" fill="#0f172a"/>
+        <rect x="920" y="555" width="170" height="60" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="1005" y="580" fill="white" font-size="11" font-weight="600" text-anchor="middle">LLMOps &amp; Tracing</text>
+        <text x="1005" y="598" fill="#94a3b8" font-size="9" text-anchor="middle">Arize Phoenix / LangSmith</text>
+
+        <!-- LEGEND SECTION (Outside and below boundary boxes) -->
+        <g id="legend">
+          <text x="35" y="750" fill="#94a3b8" font-size="9" font-weight="600">LEGEND:</text>
+          
+          <rect x="100" y="740" width="14" height="10" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+          <text x="120" y="749" fill="#94a3b8" font-size="8">Client UI</text>
+          
+          <rect x="180" y="740" width="14" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+          <text x="200" y="749" fill="#94a3b8" font-size="8">RAG Services</text>
+          
+          <rect x="280" y="740" width="14" height="10" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+          <text x="300" y="749" fill="#94a3b8" font-size="8">Storage / Vectors</text>
+          
+          <rect x="410" y="740" width="14" height="10" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+          <text x="430" y="749" fill="#94a3b8" font-size="8">Managed Cloud / LLM</text>
+          
+          <rect x="550" y="740" width="14" height="10" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+          <text x="570" y="749" fill="#94a3b8" font-size="8">Security / Guardrails</text>
+
+          <rect x="690" y="740" width="14" height="10" rx="2" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1"/>
+          <text x="710" y="749" fill="#94a3b8" font-size="8">Event Bus</text>
+
+          <line x1="785" y1="745" x2="810" y2="745" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <text x="815" y="749" fill="#94a3b8" font-size="8">Guardrail Check</text>
+
+          <line x1="910" y1="745" x2="935" y2="745" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="8,4"/>
+          <text x="940" y="749" fill="#94a3b8" font-size="8">VPC Boundary</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot cyan"></div>
+          <h3>Ingress &amp; Orchestration Layer</h3>
+        </div>
+        <ul>
+          <li>• <strong>Streaming WebSocket / SSE:</strong> Low-latency token generation directly back to Next.js clients.</li>
+          <li>• <strong>Multi-layer Guardrails:</strong> NeMo Guardrails &amp; regex redaction filter prompt injections &amp; PII.</li>
+          <li>• <strong>Semantic Caching:</strong> Exact &amp; cosine threshold match in Redis avoids redundant inference costs.</li>
+          <li>• <strong>Context Expansion:</strong> HyDE &amp; Query Rewriting route questions into precise sub-queries.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>Retrieval &amp; Vector Data Tier</h3>
+        </div>
+        <ul>
+          <li>• <strong>Hybrid Search:</strong> Dense vector embeddings combined with BM25 sparse keyword indices.</li>
+          <li>• <strong>Two-stage Retrieval:</strong> Cross-encoder re-rankers prune top 50 matches down to top 5 chunks.</li>
+          <li>• <strong>Partitioned Tenancy:</strong> Vector namespaces partitioned by organization ID and ACL metadata.</li>
+          <li>• <strong>Stateful Session Store:</strong> PostgreSQL with pgvector for conversation turn tracking.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>Continuous Ingestion &amp; Observability</h3>
+        </div>
+        <ul>
+          <li>• <strong>Event-driven Processing:</strong> S3/Kafka event notifications trigger asynchronous chunking workers.</li>
+          <li>• <strong>Intelligent Parsing:</strong> Multi-modal table &amp; PDF extraction via specialized parser models.</li>
+          <li>• <strong>Full Tracing &amp; Evals:</strong> OpenTelemetry / Arize Phoenix tracking latency, token usage, and hallucination scores.</li>
+          <li>• <strong>Automated Fallback:</strong> Multi-model failover routing across AWS Bedrock, GCP Vertex, and Azure OpenAI.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="footer">
+      Architecture Diagram Generator &bull; Designed based on Cocoon AI Spec &bull; Standalone HTML + SVG
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = 'ai-architecture-diagram.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('ai-architecture-diagram.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>

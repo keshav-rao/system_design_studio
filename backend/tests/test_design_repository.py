@@ -144,8 +144,7 @@ async def test_generate_plan_persists_requirements_and_status(
     refreshed = await service.get_project(project.id, test_db)
     assert refreshed is not None and refreshed.status == "designed"
     reqs = {
-        r.key: r
-        for r in (await test_db.execute(select(Requirement))).scalars().all()
+        r.key: r for r in (await test_db.execute(select(Requirement))).scalars().all()
     }
     assert reqs["expected_users"].is_assumed is False
     assert reqs["regions"].is_assumed is True

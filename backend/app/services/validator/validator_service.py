@@ -26,15 +26,19 @@ from app.services.validator.rules import (
     gateway_required,
     multi_region,
     no_dangling_nodes,
+    no_dual_writes,
     no_duplicate_edges,
     no_edge_to_db,
+    no_overengineering,
     no_self_loops,
     no_spof,
+    no_sync_chain,
+    read_write_split,
     throughput_bottleneck,
     valid_edge_refs,
 )
 
-# Ordered list of rule modules — structural checks first, then semantic.
+# Ordered rule modules: structural checks first, semantic next, then anti-patterns.
 _RULE_MODULES: list[ModuleType] = [
     valid_edge_refs,
     no_self_loops,
@@ -48,6 +52,10 @@ _RULE_MODULES: list[ModuleType] = [
     data_store_required,
     multi_region,
     throughput_bottleneck,
+    no_overengineering,
+    no_sync_chain,
+    no_dual_writes,
+    read_write_split,
 ]
 
 

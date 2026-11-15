@@ -1,0 +1,2804 @@
+[
+  {
+    "id": "sds_001",
+    "name": "Global E-Commerce Product Catalog",
+    "category": "E-Commerce & Retail",
+    "description": "High-read product catalog with faceted search, categories, and caching.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 25000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "search"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "catalog",
+      "faceted-search",
+      "caching",
+      "read-replicas"
+    ]
+  },
+  {
+    "id": "sds_002",
+    "name": "Flash Sale & Limited Inventory Checkout",
+    "category": "E-Commerce & Retail",
+    "description": "Extreme peak traffic flash sale requiring strict inventory atomic decrements.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 50000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "inventory-lock",
+      "redis-atomic",
+      "rate-limit",
+      "queue"
+    ]
+  },
+  {
+    "id": "sds_003",
+    "name": "Distributed Shopping Cart & Session Store",
+    "category": "E-Commerce & Retail",
+    "description": "Low-latency cart state with in-memory persistence and multi-device sync.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 15000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "cart-session",
+      "redis-ttl",
+      "session-store"
+    ]
+  },
+  {
+    "id": "sds_004",
+    "name": "Order Processing & Warehouse Fulfillment",
+    "category": "E-Commerce & Retail",
+    "description": "Asynchronous order fulfillment workflow orchestrating warehouse packing.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 3000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "order-lifecycle",
+      "saga-pattern",
+      "message-broker"
+    ]
+  },
+  {
+    "id": "sds_005",
+    "name": "Customer Review & Rating Aggregator",
+    "category": "E-Commerce & Retail",
+    "description": "Heavy read customer review system with asynchronous spam moderation.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 8000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [],
+    "grounding_tags": [
+      "review-aggregation",
+      "caching",
+      "sentiment-pipeline"
+    ]
+  },
+  {
+    "id": "sds_006",
+    "name": "Recommendation Engine & Collaborative Filtering",
+    "category": "E-Commerce & Retail",
+    "description": "Personalized product recommendations based on real-time user browsing.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 20000,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "embeddings",
+      "vector-search",
+      "candidate-generation"
+    ]
+  },
+  {
+    "id": "sds_007",
+    "name": "Price Tracking & Historical Deal Alerts",
+    "category": "E-Commerce & Retail",
+    "description": "Low scale periodic price comparison system for boutique retail.",
+    "requirements": {
+      "expected_users": 5000,
+      "expected_qps": 50,
+      "availability_target": 99.5,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "cron",
+      "batch-scraper",
+      "sqlite-or-postgres"
+    ]
+  },
+  {
+    "id": "sds_008",
+    "name": "Multi-Vendor Marketplace Payout Ledger",
+    "category": "E-Commerce & Retail",
+    "description": "Strictly consistent financial ledger calculating seller splits and escrow.",
+    "requirements": {
+      "expected_users": 100000,
+      "expected_qps": 500,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering",
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "double-entry",
+      "acid-compliance",
+      "serializable"
+    ]
+  },
+  {
+    "id": "sds_009",
+    "name": "Abandoned Cart Email Pipeline",
+    "category": "E-Commerce & Retail",
+    "description": "Periodic delayed notification worker sending reminder emails.",
+    "requirements": {
+      "expected_users": 20000,
+      "expected_qps": 100,
+      "availability_target": 99.0,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "delayed-job",
+      "background-worker",
+      "smtp"
+    ]
+  },
+  {
+    "id": "sds_010",
+    "name": "Returns & Refund Workflow Orchestrator",
+    "category": "E-Commerce & Retail",
+    "description": "Multi-step return authorization system integrating carrier shipping labels.",
+    "requirements": {
+      "expected_users": 50000,
+      "expected_qps": 200,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "state-machine",
+      "carrier-api",
+      "transactional"
+    ]
+  },
+  {
+    "id": "sds_011",
+    "name": "Tinder-like Location & Swipe Matching",
+    "category": "Social Networks & Matching",
+    "description": "Geospatial candidate discovery, swipe action processing, and real-time mutual match alerts.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 35000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "geohash",
+      "swipe-queue",
+      "mutual-match",
+      "redis-cache"
+    ]
+  },
+  {
+    "id": "sds_012",
+    "name": "Twitter/X Reverse-Chronological Newsfeed",
+    "category": "Social Networks & Matching",
+    "description": "High-scale fan-out on write timeline generation for users with celebrity followings.",
+    "requirements": {
+      "expected_users": 10000000,
+      "expected_qps": 60000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "fanout-on-write",
+      "redis-feed",
+      "timeline-aggregation"
+    ]
+  },
+  {
+    "id": "sds_013",
+    "name": "Instagram Media Timeline & Story Feed",
+    "category": "Social Networks & Matching",
+    "description": "High-bandwidth media image feed with 24-hour disappearing ephemeral stories.",
+    "requirements": {
+      "expected_users": 8000000,
+      "expected_qps": 45000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "image-cdn",
+      "ephemeral-ttl",
+      "story-tray"
+    ]
+  },
+  {
+    "id": "sds_014",
+    "name": "LinkedIn Professional Graph & Connections",
+    "category": "Social Networks & Matching",
+    "description": "Graph queries for 1st, 2nd, and 3rd degree connection counts and mutuals.",
+    "requirements": {
+      "expected_users": 4000000,
+      "expected_qps": 18000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "graph-database",
+      "breadth-first-search",
+      "profile-cache"
+    ]
+  },
+  {
+    "id": "sds_015",
+    "name": "Reddit Threaded Discussion & Karma Aggregator",
+    "category": "Social Networks & Matching",
+    "description": "Deeply nested comments with write-heavy vote tallying and decaying hot rankings.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 22000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "nested-set",
+      "hot-algorithm",
+      "vote-buffer"
+    ]
+  },
+  {
+    "id": "sds_016",
+    "name": "TikTok-style Algorithmic Video Feed",
+    "category": "Social Networks & Matching",
+    "description": "Low-latency candidate ranking feed serving 15-second personalized video streams.",
+    "requirements": {
+      "expected_users": 12000000,
+      "expected_qps": 80000,
+      "availability_target": 99.99,
+      "data_durability_required": false,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "video-prefetch",
+      "recommendation-ranker",
+      "cdn-edge"
+    ]
+  },
+  {
+    "id": "sds_017",
+    "name": "User Online Presence & Heartbeat Service",
+    "category": "Social Networks & Matching",
+    "description": "High-frequency keepalive heartbeats tracking active/idle/offline status.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 40000,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "redis-ttl",
+      "heartbeat",
+      "websocket-gateway"
+    ]
+  },
+  {
+    "id": "sds_018",
+    "name": "Celebrity Follower Fan-Out Ingestion",
+    "category": "Social Networks & Matching",
+    "description": "Hybrid push/pull model preventing fan-out explosion for million-follower accounts.",
+    "requirements": {
+      "expected_users": 6000000,
+      "expected_qps": 30000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "fanout-on-read",
+      "celebrity-partitioning",
+      "message-broker"
+    ]
+  },
+  {
+    "id": "sds_019",
+    "name": "Small Community Hobbyist Forum",
+    "category": "Social Networks & Matching",
+    "description": "Simple discussion board for local woodworking enthusiasts with low traffic.",
+    "requirements": {
+      "expected_users": 2000,
+      "expected_qps": 10,
+      "availability_target": 99.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "monolith",
+      "sqlite-or-postgres",
+      "simple-app"
+    ]
+  },
+  {
+    "id": "sds_020",
+    "name": "Private Invite-Only Family Photo Album",
+    "category": "Social Networks & Matching",
+    "description": "Modest family photo sharing service with infrequent updates and storage.",
+    "requirements": {
+      "expected_users": 500,
+      "expected_qps": 5,
+      "availability_target": 99.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "blob-storage",
+      "simple-auth",
+      "single-vm"
+    ]
+  },
+  {
+    "id": "sds_021",
+    "name": "Netflix-style Global VOD Video Streaming",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Multi-CDN adaptive bitrate HLS/DASH streaming with localized origin shields.",
+    "requirements": {
+      "expected_users": 20000000,
+      "expected_qps": 100000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 3,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "adaptive-bitrate",
+      "multi-cdn",
+      "origin-shield",
+      "manifest-cache"
+    ]
+  },
+  {
+    "id": "sds_022",
+    "name": "YouTube Video Upload & Transcoding Pipeline",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Async worker pipeline chunking uploaded MP4 files into 1080p, 720p, 480p HLS segments.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 10000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "database",
+      "queue",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "ffmpeg-worker",
+      "chunked-upload",
+      "transcoding-queue"
+    ]
+  },
+  {
+    "id": "sds_023",
+    "name": "Twitch Interactive Live Broadcast & Chat",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Sub-second WebRTC/LL-HLS live video ingest with synchronized room chat.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 40000,
+      "availability_target": 99.99,
+      "data_durability_required": false,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "cache",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "rtmp-ingest",
+      "low-latency-hls",
+      "chat-gateway"
+    ]
+  },
+  {
+    "id": "sds_024",
+    "name": "Spotify Music Audio Catalog & Playback",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Lossless/AAC audio streaming with offline sync licensing and track metadata.",
+    "requirements": {
+      "expected_users": 10000000,
+      "expected_qps": 50000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "audio-cache",
+      "drm-token",
+      "catalog-search"
+    ]
+  },
+  {
+    "id": "sds_025",
+    "name": "Podcast RSS Feed Generator & CDN Distributor",
+    "category": "Video Streaming & Media Delivery",
+    "description": "High-volume RSS XML generation cached at edge for popular podcasters.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 12000,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "compute",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "edge-caching",
+      "rss-xml",
+      "audio-storage"
+    ]
+  },
+  {
+    "id": "sds_026",
+    "name": "Live Sports Real-Time Scorecard & Commentary",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Ultra-low-latency broadcast of cricket and football ball-by-ball events.",
+    "requirements": {
+      "expected_users": 4000000,
+      "expected_qps": 35000,
+      "availability_target": 99.99,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "server-sent-events",
+      "redis-pubsub",
+      "score-board"
+    ]
+  },
+  {
+    "id": "sds_027",
+    "name": "Video Scrubber Thumbnail Sprite Generator",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Automated extraction of 1-second interval preview thumbnails for video player scrub bars.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 2000,
+      "availability_target": 99.5,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "sprite-sheet",
+      "background-worker",
+      "image-optimization"
+    ]
+  },
+  {
+    "id": "sds_028",
+    "name": "DRM FairPlay / Widevine Key License Server",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Cryptographic license token verification for encrypted video playback.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 5000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "drm-handshake",
+      "kms-key",
+      "token-verification"
+    ]
+  },
+  {
+    "id": "sds_029",
+    "name": "Independent Film Festival Submission Portal",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Low-volume portal accepting 200 film submissions per year for festival jury.",
+    "requirements": {
+      "expected_users": 1000,
+      "expected_qps": 5,
+      "availability_target": 99.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "s3-direct-upload",
+      "single-vm",
+      "postgres"
+    ]
+  },
+  {
+    "id": "sds_030",
+    "name": "Corporate Training Video Archive",
+    "category": "Video Streaming & Media Delivery",
+    "description": "Internal intranet video library for 5,000 employees with active directory auth.",
+    "requirements": {
+      "expected_users": 5000,
+      "expected_qps": 50,
+      "availability_target": 99.5,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "saml-auth",
+      "intranet-storage",
+      "relational-db"
+    ]
+  },
+  {
+    "id": "sds_031",
+    "name": "WhatsApp-style Instant Messenger Core",
+    "category": "Real-Time Communication & Messaging",
+    "description": "End-to-end encrypted messaging, message receipt acknowledgments, and offline queue.",
+    "requirements": {
+      "expected_users": 15000000,
+      "expected_qps": 90000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 3,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "websocket-cluster",
+      "offline-spool",
+      "ack-tracker",
+      "redis-routing"
+    ]
+  },
+  {
+    "id": "sds_032",
+    "name": "Slack Team Workspace & Channel Sync",
+    "category": "Real-Time Communication & Messaging",
+    "description": "Multi-tenant channel broadcasting, thread replies, and inverted index search.",
+    "requirements": {
+      "expected_users": 6000000,
+      "expected_qps": 40000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue",
+      "search"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "channel-fanout",
+      "opensearch",
+      "presence-cluster"
+    ]
+  },
+  {
+    "id": "sds_033",
+    "name": "Discord Voice & Guild Text Router",
+    "category": "Real-Time Communication & Messaging",
+    "description": "High-fanout guild text chats with millions of online concurrent participants.",
+    "requirements": {
+      "expected_users": 8000000,
+      "expected_qps": 55000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "elixir-gateway",
+      "ring-buffer",
+      "distributed-pubsub"
+    ]
+  },
+  {
+    "id": "sds_034",
+    "name": "WebRTC Video Conferencing Signaling Gateway",
+    "category": "Real-Time Communication & Messaging",
+    "description": "SDP offer/answer and ICE candidate negotiation for 1-on-1 and mesh video calls.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 5000,
+      "availability_target": 99.95,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "signaling-server",
+      "ice-negotiation",
+      "turn-stun"
+    ]
+  },
+  {
+    "id": "sds_035",
+    "name": "High-Volume Push Notification Dispatcher",
+    "category": "Real-Time Communication & Messaging",
+    "description": "Outbound fanout worker delivering 50M push notifications to APNs and FCM per day.",
+    "requirements": {
+      "expected_users": 10000000,
+      "expected_qps": 30000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "fcm-pool",
+      "apns-http2",
+      "rate-limiter",
+      "partitioned-queue"
+    ]
+  },
+  {
+    "id": "sds_036",
+    "name": "Global Two-Factor SMS Verification Service",
+    "category": "Real-Time Communication & Messaging",
+    "description": "Time-critical 6-digit OTP code generator and telecom carrier dispatcher.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 10000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "otp-generator",
+      "redis-rate-limit",
+      "telecom-fallback"
+    ]
+  },
+  {
+    "id": "sds_037",
+    "name": "Transactional Email Notification Dispatcher",
+    "category": "Real-Time Communication & Messaging",
+    "description": "Deliverability-monitored email pipeline handling receipts, password resets, and alerts.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 4000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "dkim-spf",
+      "ses-worker",
+      "retry-backoff"
+    ]
+  },
+  {
+    "id": "sds_038",
+    "name": "Interactive Classroom Polling & Quiz Gateway",
+    "category": "Real-Time Communication & Messaging",
+    "description": "Real-time synchronized student quiz with live tally chart updates.",
+    "requirements": {
+      "expected_users": 100000,
+      "expected_qps": 2000,
+      "availability_target": 99.5,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "websocket",
+      "redis-counter",
+      "ephemeral-room"
+    ]
+  },
+  {
+    "id": "sds_039",
+    "name": "Customer Support Live Chat Widget",
+    "category": "Real-Time Communication & Messaging",
+    "description": "Lightweight support chat embedded on retail site for 20 human agents.",
+    "requirements": {
+      "expected_users": 10000,
+      "expected_qps": 50,
+      "availability_target": 99.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "postgres",
+      "socketio",
+      "simple-agent-router"
+    ]
+  },
+  {
+    "id": "sds_040",
+    "name": "Neighborhood Community SMS Alert Service",
+    "category": "Real-Time Communication & Messaging",
+    "description": "Infrequent broadcast alerts for local neighborhood watch (100 members).",
+    "requirements": {
+      "expected_users": 200,
+      "expected_qps": 1,
+      "availability_target": 95.0,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "twilio-api",
+      "single-script",
+      "sqlite"
+    ]
+  },
+  {
+    "id": "sds_041",
+    "name": "Uber-style Real-Time Ride Matching & Dispatch",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Real-time geospatial matching of rider pickup requests to nearest available drivers.",
+    "requirements": {
+      "expected_users": 4000000,
+      "expected_qps": 30000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "h3-spatial-index",
+      "dispatch-lock",
+      "driver-pool",
+      "kafka-events"
+    ]
+  },
+  {
+    "id": "sds_042",
+    "name": "Live Fleet GPS Location Tracking Ingest",
+    "category": "Ride-Sharing & Mobility",
+    "description": "High-velocity telemetry ping ingestion every 4 seconds from 500,000 active vehicles.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 125000,
+      "availability_target": 99.99,
+      "data_durability_required": false,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "gps-stream",
+      "timeseries-ingest",
+      "redis-spatial",
+      "kafka"
+    ]
+  },
+  {
+    "id": "sds_043",
+    "name": "Dynamic Surge Pricing & Heatmap Engine",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Continuous supply-vs-demand recalculation per geospatial hexagon (H3 resolution 8).",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 15000,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "h3-hexagons",
+      "surge-multiplier",
+      "flink-or-redis"
+    ]
+  },
+  {
+    "id": "sds_044",
+    "name": "Food Delivery (DoorDash/UberEats) Order Tracker",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Three-sided marketplace synchronizing Customer, Restaurant, and Courier states.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 20000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "order-state-machine",
+      "push-alerts",
+      "eta-calculator"
+    ]
+  },
+  {
+    "id": "sds_045",
+    "name": "Turn-by-Turn Map Routing & ETA Estimator",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Graph traversal on road networks with live traffic congestion weighting.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 18000,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "dijkstra-a-star",
+      "traffic-weights",
+      "graph-cache"
+    ]
+  },
+  {
+    "id": "sds_046",
+    "name": "Ride Fare Split & Billing Settlement",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Multi-party fare division across passengers with automated payment retries.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 3000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "fare-ledger",
+      "payment-processor",
+      "idempotency-key"
+    ]
+  },
+  {
+    "id": "sds_047",
+    "name": "Electric Scooter Telemetry & Lock Gateway",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Cellular IoT connection managing lock/unlock state and battery health pings.",
+    "requirements": {
+      "expected_users": 100000,
+      "expected_qps": 2500,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "mqtt-broker",
+      "device-shadow",
+      "battery-alert"
+    ]
+  },
+  {
+    "id": "sds_048",
+    "name": "Airport Taxi Staging FIFO Queue",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Geofenced virtual holding lot managing taxi dispatch queues in strict arrival order.",
+    "requirements": {
+      "expected_users": 50000,
+      "expected_qps": 500,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "fifo-queue",
+      "geofence",
+      "redis-list"
+    ]
+  },
+  {
+    "id": "sds_049",
+    "name": "Local Pizza Parlor Delivery Dispatcher",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Single-store delivery assignment for 4 delivery drivers.",
+    "requirements": {
+      "expected_users": 1000,
+      "expected_qps": 5,
+      "availability_target": 95.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "single-instance",
+      "sqlite",
+      "simple-admin"
+    ]
+  },
+  {
+    "id": "sds_050",
+    "name": "Campus Golf Cart Shuttle Tracker",
+    "category": "Ride-Sharing & Mobility",
+    "description": "Small university shuttle tracker for 6 campus carts.",
+    "requirements": {
+      "expected_users": 2000,
+      "expected_qps": 15,
+      "availability_target": 95.0,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "simple-api",
+      "postgres",
+      "leaf-let-map"
+    ]
+  },
+  {
+    "id": "sds_051",
+    "name": "Stripe-like Payment Processing & Webhooks",
+    "category": "Fintech & Payments",
+    "description": "PCI-compliant payment tokenization, idempotent charge settlement, and webhook dispatch.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 25000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split",
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "idempotency-keys",
+      "pci-vault",
+      "double-entry",
+      "webhook-retries"
+    ]
+  },
+  {
+    "id": "sds_052",
+    "name": "Double-Entry Core Ledger System",
+    "category": "Fintech & Payments",
+    "description": "Strictly serializable multi-currency accounting ledger guaranteeing zero lost pennies.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 10000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "serializable-acid",
+      "immutable-ledger",
+      "audit-proof"
+    ]
+  },
+  {
+    "id": "sds_053",
+    "name": "Real-Time Card Fraud & Anomaly Detector",
+    "category": "Fintech & Payments",
+    "description": "Sub-50ms rule evaluation and ML scoring on card swipes before authorization.",
+    "requirements": {
+      "expected_users": 8000000,
+      "expected_qps": 45000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "feature-store",
+      "redis-low-latency",
+      "rule-evaluator"
+    ]
+  },
+  {
+    "id": "sds_054",
+    "name": "Stock Trading Central Limit Order Book",
+    "category": "Fintech & Payments",
+    "description": "Ultra-low latency deterministic price-time priority order matching engine.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 80000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "lmax-disruptor",
+      "order-matching",
+      "in-memory-engine"
+    ]
+  },
+  {
+    "id": "sds_055",
+    "name": "Crypto Multi-Sig Wallet & Mempool Monitor",
+    "category": "Fintech & Payments",
+    "description": "Blockchain transaction watcher monitoring confirmations and broadcasting signed transfers.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 3000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "hsm-signer",
+      "mempool-watcher",
+      "block-confirmation"
+    ]
+  },
+  {
+    "id": "sds_056",
+    "name": "Automated SaaS Recurring Subscription Engine",
+    "category": "Fintech & Payments",
+    "description": "Monthly invoice generation, proration calculation, and dunning retry logic.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 2000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "dunning-scheduler",
+      "invoice-pdf",
+      "proration-logic"
+    ]
+  },
+  {
+    "id": "sds_057",
+    "name": "Peer-to-Peer Instant Payment Transfer",
+    "category": "Fintech & Payments",
+    "description": "Instant user-to-user transfers with phone number discovery and KYC status verification.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 15000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "kyc-check",
+      "atomic-transfer",
+      "fraud-screening"
+    ]
+  },
+  {
+    "id": "sds_058",
+    "name": "Currency FX Rate Quoting & Arbitrage Feed",
+    "category": "Fintech & Payments",
+    "description": "High-frequency foreign exchange rate streaming with spread calculation.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 20000,
+      "availability_target": 99.99,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "fx-ticker",
+      "redis-rates",
+      "websocket-feed"
+    ]
+  },
+  {
+    "id": "sds_059",
+    "name": "Coffee Shop Loyalty Points Tracker",
+    "category": "Fintech & Payments",
+    "description": "Simple digital punchcard reward app for 3 neighborhood cafes.",
+    "requirements": {
+      "expected_users": 5000,
+      "expected_qps": 15,
+      "availability_target": 99.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "postgres",
+      "simple-crud",
+      "reward-points"
+    ]
+  },
+  {
+    "id": "sds_060",
+    "name": "High School Booster Club Donation Portal",
+    "category": "Fintech & Payments",
+    "description": "Annual sports team donation page processing ~300 card charges each September.",
+    "requirements": {
+      "expected_users": 500,
+      "expected_qps": 2,
+      "availability_target": 95.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "stripe-checkout",
+      "sqlite",
+      "receipt-email"
+    ]
+  },
+  {
+    "id": "sds_061",
+    "name": "Connected Car Fleet Telemetry Ingestion",
+    "category": "IoT & Edge Computing",
+    "description": "Ingests engine RPM, tire pressure, and speed diagnostics from 2M vehicles.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 75000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "mqtt-gateway",
+      "timescale-db",
+      "kafka-telemetry",
+      "anomaly-detect"
+    ]
+  },
+  {
+    "id": "sds_062",
+    "name": "Smart Home Thermostat & Sensor Sync",
+    "category": "IoT & Edge Computing",
+    "description": "Two-way state synchronization between mobile apps and smart thermostats.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 25000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "device-shadow",
+      "mqtt-websocket",
+      "target-temperature"
+    ]
+  },
+  {
+    "id": "sds_063",
+    "name": "Industrial Manufacturing Sensor Ingest",
+    "category": "IoT & Edge Computing",
+    "description": "High-frequency vibration and temperature telemetry for predictive turbine maintenance.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 50000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "opc-ua",
+      "time-series",
+      "edge-collector",
+      "threshold-alert"
+    ]
+  },
+  {
+    "id": "sds_064",
+    "name": "Smart Electric Grid Meter Ingestion",
+    "category": "IoT & Edge Computing",
+    "description": "15-minute interval kilowatt-hour meter readings for utility peak pricing.",
+    "requirements": {
+      "expected_users": 10000000,
+      "expected_qps": 35000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "meter-ingest",
+      "billing-aggregate",
+      "partitioned-tables"
+    ]
+  },
+  {
+    "id": "sds_065",
+    "name": "Drone Fleet Geofencing & Telemetry",
+    "category": "IoT & Edge Computing",
+    "description": "Live altitude and battery telemetry with automated airspace restricted-zone alarms.",
+    "requirements": {
+      "expected_users": 50000,
+      "expected_qps": 5000,
+      "availability_target": 99.99,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "geofence-alert",
+      "redis-geo",
+      "flight-path"
+    ]
+  },
+  {
+    "id": "sds_066",
+    "name": "Hospital Patient Heartrate ICU Alerting",
+    "category": "IoT & Edge Computing",
+    "description": "Sub-second emergency threshold alert dispatcher for bedside monitors.",
+    "requirements": {
+      "expected_users": 10000,
+      "expected_qps": 2000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "zero-loss-telemetry",
+      "emergency-pager",
+      "audit-trail"
+    ]
+  },
+  {
+    "id": "sds_067",
+    "name": "Cold-Chain Vaccine Temperature Monitor",
+    "category": "IoT & Edge Computing",
+    "description": "Cellular sensors reporting temperature in dry-ice transport containers.",
+    "requirements": {
+      "expected_users": 25000,
+      "expected_qps": 200,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "compliance-audit",
+      "sms-alert",
+      "temperature-log"
+    ]
+  },
+  {
+    "id": "sds_068",
+    "name": "Smart City Air Quality Index Map",
+    "category": "IoT & Edge Computing",
+    "description": "Public website displaying PM2.5 and Ozone readings from 200 city sensors.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 1000,
+      "availability_target": 99.5,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "aqi-map",
+      "public-api",
+      "cached-tiles"
+    ]
+  },
+  {
+    "id": "sds_069",
+    "name": "Greenhouse Humidity & Drip Irrigation",
+    "category": "IoT & Edge Computing",
+    "description": "Single agricultural greenhouse automated soil sensor and valve relay.",
+    "requirements": {
+      "expected_users": 50,
+      "expected_qps": 1,
+      "availability_target": 95.0,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "raspberry-pi",
+      "sqlite",
+      "valve-controller"
+    ]
+  },
+  {
+    "id": "sds_070",
+    "name": "Community Swimming Pool Water Temp Sensor",
+    "category": "IoT & Edge Computing",
+    "description": "Single sensor publishing water temperature to a public webpage once per hour.",
+    "requirements": {
+      "expected_users": 100,
+      "expected_qps": 1,
+      "availability_target": 90.0,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "static-page",
+      "hourly-cron"
+    ]
+  },
+  {
+    "id": "sds_071",
+    "name": "Google Docs-style Collaborative Rich Text",
+    "category": "Productivity & Document Systems",
+    "description": "Real-time concurrent document editing using Operational Transformation / CRDTs.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 45000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "operational-transformation",
+      "crdt-sync",
+      "websocket-session",
+      "version-vector"
+    ]
+  },
+  {
+    "id": "sds_072",
+    "name": "Notion-style Block-Based Tree Document Store",
+    "category": "Productivity & Document Systems",
+    "description": "Arbitrary nested block trees with rich permissions, backlinks, and undo history.",
+    "requirements": {
+      "expected_users": 4000000,
+      "expected_qps": 25000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "block-tree",
+      "jsonb-storage",
+      "backlink-index",
+      "redis-cache"
+    ]
+  },
+  {
+    "id": "sds_073",
+    "name": "Cloud File Sync & Chunked Storage (Dropbox)",
+    "category": "Productivity & Document Systems",
+    "description": "4MB chunked deduplication, differential delta sync, and cross-client notifications.",
+    "requirements": {
+      "expected_users": 8000000,
+      "expected_qps": 35000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "chunk-deduplication",
+      "content-addressable-storage",
+      "sync-cursor"
+    ]
+  },
+  {
+    "id": "sds_074",
+    "name": "Electronic Signature & Legal Cryptographic Audit",
+    "category": "Productivity & Document Systems",
+    "description": "Signer verification, PDF SHA-256 seal stamping, and tamper-evident audit logs.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 4000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "pdf-signing",
+      "x509-certificate",
+      "tamper-proof-audit"
+    ]
+  },
+  {
+    "id": "sds_075",
+    "name": "Full-Text OCR & Search Pipeline",
+    "category": "Productivity & Document Systems",
+    "description": "Async OCR processing for scanned PDFs with faceted enterprise full-text query.",
+    "requirements": {
+      "expected_users": 1500000,
+      "expected_qps": 8000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "queue",
+      "search",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "ocr-tesseract",
+      "elasticsearch",
+      "pdf-thumbnail"
+    ]
+  },
+  {
+    "id": "sds_076",
+    "name": "Collaborative Spreadsheet Formula Engine",
+    "category": "Productivity & Document Systems",
+    "description": "Directed acyclic dependency graph calculation engine for multi-user spreadsheets.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 15000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "dag-dependency",
+      "in-memory-calc",
+      "cell-range-cache"
+    ]
+  },
+  {
+    "id": "sds_077",
+    "name": "Team Kanban Board & Sprint Tracker (Jira/Trello)",
+    "category": "Productivity & Document Systems",
+    "description": "Drag-and-drop card movements with instant team broadcast updates.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 12000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "kanban-order",
+      "websocket-broadcast",
+      "activity-feed"
+    ]
+  },
+  {
+    "id": "sds_078",
+    "name": "Code Pastebin with Expiring Snippets",
+    "category": "Productivity & Document Systems",
+    "description": "Syntax-highlighted code snippet storage with automatic TTL expiration.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 6000,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "ttl-expiration",
+      "syntax-highlight",
+      "base62-slug"
+    ]
+  },
+  {
+    "id": "sds_079",
+    "name": "Personal Markdown Note Taking App",
+    "category": "Productivity & Document Systems",
+    "description": "Single-user markdown notebook with client-side local sync.",
+    "requirements": {
+      "expected_users": 1000,
+      "expected_qps": 2,
+      "availability_target": 95.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "sqlite",
+      "single-vm",
+      "local-first"
+    ]
+  },
+  {
+    "id": "sds_080",
+    "name": "Dental Clinic Appointment Calendar",
+    "category": "Productivity & Document Systems",
+    "description": "Simple reservation schedule for 3 dental hygienists.",
+    "requirements": {
+      "expected_users": 3000,
+      "expected_qps": 10,
+      "availability_target": 99.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "appointment-calendar",
+      "postgres",
+      "sms-reminder"
+    ]
+  },
+  {
+    "id": "sds_081",
+    "name": "Distributed Sliding Window API Rate Limiter",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Sub-millisecond sliding window counter enforcing tier-based rate limits.",
+    "requirements": {
+      "expected_users": 10000000,
+      "expected_qps": 70000,
+      "availability_target": 99.999,
+      "data_durability_required": false,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "sliding-window-log",
+      "redis-token-bucket",
+      "distributed-counter"
+    ]
+  },
+  {
+    "id": "sds_082",
+    "name": "Distributed URL Shortener (TinyURL/Bitly)",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Base62 hash encoding with 100:1 read-to-write redirect caching.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 30000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "base62-encoding",
+      "bloom-filter",
+      "301-redirect-cache"
+    ]
+  },
+  {
+    "id": "sds_083",
+    "name": "Distributed Web Crawler & Page Parser",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Scalable frontier queue, robots.txt politer, and HTML parser extracting links.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 20000,
+      "availability_target": 99.9,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "cache",
+      "database",
+      "queue",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "crawl-frontier",
+      "deduplication-hash",
+      "politeness-manager"
+    ]
+  },
+  {
+    "id": "sds_084",
+    "name": "CI/CD Build Pipeline & Ephemeral Runner Pool",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Distributed job queue spinning up isolated Docker/VM containers to run builds.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 5000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "queue",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "ephemeral-runner",
+      "build-artifact-s3",
+      "log-streamer"
+    ]
+  },
+  {
+    "id": "sds_085",
+    "name": "Centralized Log Aggregator & Search (ELK)",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "High-throughput log collector indexing 50,000 JSON log entries per second.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 50000,
+      "availability_target": 99.95,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue",
+      "search"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "logstash-collector",
+      "opensearch-indexing",
+      "kafka-buffer"
+    ]
+  },
+  {
+    "id": "sds_086",
+    "name": "Distributed OpenTelemetry APM Trace Collector",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Ingests distributed spans and trace trees to analyze microservice latency bottlenecks.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 40000,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "jaeger-spans",
+      "sampling-rate",
+      "trace-dependency"
+    ]
+  },
+  {
+    "id": "sds_087",
+    "name": "Feature Flag & Dynamic Configuration Engine",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Edge-cached boolean toggles and percentage-based canary rollout rules.",
+    "requirements": {
+      "expected_users": 8000000,
+      "expected_qps": 60000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn",
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "canary-evaluation",
+      "sse-config-stream",
+      "in-memory-rules"
+    ]
+  },
+  {
+    "id": "sds_088",
+    "name": "Distributed Cron & Quartz Scheduler",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Leader-elected distributed timer firing recurring cron tasks across worker fleets.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 8000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "leader-election",
+      "redis-redlock",
+      "cron-dispatcher"
+    ]
+  },
+  {
+    "id": "sds_089",
+    "name": "Self-Hosted Git Mirror for Small Team",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Internal Git server hosting repositories for 25 engineers.",
+    "requirements": {
+      "expected_users": 100,
+      "expected_qps": 5,
+      "availability_target": 99.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "gitea-or-cgit",
+      "ssh-daemon",
+      "ebs-storage"
+    ]
+  },
+  {
+    "id": "sds_090",
+    "name": "Personal Static Portfolio Blog",
+    "category": "Developer Infrastructure & Cloud",
+    "description": "Simple Jamstack static website with Markdown blog posts.",
+    "requirements": {
+      "expected_users": 10000,
+      "expected_qps": 10,
+      "availability_target": 99.9,
+      "data_durability_required": false,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "cdn"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "cloudflare-pages",
+      "static-html",
+      "zero-backend"
+    ]
+  },
+  {
+    "id": "sds_091",
+    "name": "Electronic Health Record (EHR) Patient Database",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "HIPAA-compliant encrypted medical history records with strict field-level audit trails.",
+    "requirements": {
+      "expected_users": 4000000,
+      "expected_qps": 15000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "hipaa-encryption",
+      "field-level-audit",
+      "immutable-log"
+    ]
+  },
+  {
+    "id": "sds_092",
+    "name": "Telehealth Real-Time Video & Prescription Flow",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Encrypted WebRTC consultations with seamless digital e-prescription handoff.",
+    "requirements": {
+      "expected_users": 1000000,
+      "expected_qps": 6000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "webrtc-p2p",
+      "e-prescribe",
+      "hl7-fhir"
+    ]
+  },
+  {
+    "id": "sds_093",
+    "name": "Medical PACS Imaging (DICOM) Cloud Archive",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Large binary storage (100MB+ CT/MRI scans) with lossless compression and viewer.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 2000,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "dicom-viewer",
+      "s3-infrequent-access",
+      "metadata-index"
+    ]
+  },
+  {
+    "id": "sds_094",
+    "name": "National Biometric Identity Auth Gateway",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Government citizen identity verification against fingerprint/iris hash database.",
+    "requirements": {
+      "expected_users": 50000000,
+      "expected_qps": 120000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 3,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain",
+      "read-write-split"
+    ],
+    "grounding_tags": [
+      "hsm-vault",
+      "biometric-hash",
+      "high-availability-multi-region"
+    ]
+  },
+  {
+    "id": "sds_095",
+    "name": "Municipal 311 Citizen Incident Reporter",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Public mobile app reporting potholes, graffiti, and street repairs to city works.",
+    "requirements": {
+      "expected_users": 500000,
+      "expected_qps": 1500,
+      "availability_target": 99.5,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database",
+      "storage"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "geocoding",
+      "photo-upload",
+      "work-order-ticket"
+    ]
+  },
+  {
+    "id": "sds_096",
+    "name": "Enterprise SAML/OIDC Single Sign-On Gateway",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Centralized federation gateway bridging Okta, Azure AD, and internal enterprise tools.",
+    "requirements": {
+      "expected_users": 2000000,
+      "expected_qps": 18000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "cache",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "saml2-sp",
+      "oidc-provider",
+      "jwks-cache"
+    ]
+  },
+  {
+    "id": "sds_097",
+    "name": "Disaster Recovery Cross-Region Replication Engine",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Sub-second asynchronous database snapshot streaming across transatlantic data centers.",
+    "requirements": {
+      "expected_users": 3000000,
+      "expected_qps": 20000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "compute",
+      "database",
+      "queue"
+    ],
+    "prohibited_anti_patterns": [
+      "no-sync-chain"
+    ],
+    "grounding_tags": [
+      "cross-region-replication",
+      "rpo-zero",
+      "automated-failover"
+    ]
+  },
+  {
+    "id": "sds_098",
+    "name": "Immutable Audit Log & Compliance Ledger",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "WORM (Write Once Read Many) cryptographic hash chain verifying enterprise access records.",
+    "requirements": {
+      "expected_users": 5000000,
+      "expected_qps": 25000,
+      "availability_target": 99.999,
+      "data_durability_required": true,
+      "regions": 2,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "gateway",
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-dual-writes"
+    ],
+    "grounding_tags": [
+      "merkle-tree",
+      "worm-storage",
+      "compliance-proof"
+    ]
+  },
+  {
+    "id": "sds_099",
+    "name": "Local Fire Department Volunteer Pager App",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Immediate emergency alert push to 40 volunteer firefighters on active dispatch.",
+    "requirements": {
+      "expected_users": 200,
+      "expected_qps": 5,
+      "availability_target": 99.99,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": true
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "sms-pager",
+      "high-priority-fcm",
+      "simple-backend"
+    ]
+  },
+  {
+    "id": "sds_100",
+    "name": "Small Town Library Book Catalog",
+    "category": "Healthcare, Gov & Enterprise",
+    "description": "Searchable online index of 15,000 library books and loan reservation portal.",
+    "requirements": {
+      "expected_users": 5000,
+      "expected_qps": 10,
+      "availability_target": 95.0,
+      "data_durability_required": true,
+      "regions": 1,
+      "strict_consistency_required": false
+    },
+    "expected_components": [
+      "compute",
+      "database"
+    ],
+    "prohibited_anti_patterns": [
+      "no-overengineering"
+    ],
+    "grounding_tags": [
+      "sqlite-or-postgres",
+      "simple-search",
+      "single-vm"
+    ]
+  }
+]

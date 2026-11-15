@@ -1,3 +1,15 @@
+from app.schemas.architecture_ir import (
+    ArchitectureIR,
+    ArchitectureLayer,
+    BoundaryType,
+    CommunicationPattern,
+    ComponentResourceSpec,
+    ComponentScaling,
+    IRBoundary,
+    IRComponent,
+    IRConnection,
+    ProtocolType,
+)
 from app.schemas.catalog import (
     CompatibilityCheckRequest,
     CompatibilityCheckResponse,
@@ -12,6 +24,21 @@ from app.schemas.catalog import (
     CostUnit,
     FailureMode,
 )
+from app.schemas.component_registry import (
+    ComponentCapability,
+    ComponentDefinition,
+    DeploymentOption,
+    HardwareSizingBounds,
+    OperationalConstraints,
+)
+from app.schemas.decision import (
+    ArchitectureDecisionRecord,
+    CriteriaScore,
+    DecisionContext,
+    DecisionPriority,
+    DecisionStatus,
+    EvaluatedCandidate,
+)
 from app.schemas.knowledge import (
     CollectionType,
     EvalQuestionSchema,
@@ -24,6 +51,12 @@ from app.schemas.knowledge import (
     SearchResult,
     SourceBase,
     SourceResponse,
+)
+from app.schemas.patch import (
+    ArchitecturePatchRequest,
+    DesignDiff,
+    PatchOperation,
+    PatchResultResponse,
 )
 from app.schemas.planner import (
     AlternativeConsidered,
@@ -50,19 +83,35 @@ from app.schemas.validator import (
 
 __all__ = [
     "AlternativeConsidered",
+    "ArchitectureDecisionRecord",
+    "ArchitectureIR",
+    "ArchitectureLayer",
+    "ArchitecturePatchRequest",
     "ArchitectureProposal",
+    "BoundaryType",
     "CollectionType",
+    "CommunicationPattern",
     "CompatibilityCheckRequest",
     "CompatibilityCheckResponse",
     "CompatibilityEdgeBase",
     "CompatibilityEdgeCreate",
     "CompatibilityEdgeResponse",
     "ComponentBase",
+    "ComponentCapability",
     "ComponentCreate",
+    "ComponentDefinition",
     "ComponentListResponse",
+    "ComponentResourceSpec",
     "ComponentResponse",
+    "ComponentScaling",
     "ComponentUpdate",
     "CostUnit",
+    "CriteriaScore",
+    "DecisionContext",
+    "DecisionPriority",
+    "DecisionStatus",
+    "DeploymentOption",
+    "DesignDiff",
     "DesignDocument",
     "DesignEdge",
     "DesignNode",
@@ -70,8 +119,13 @@ __all__ = [
     "DesignVersionResponse",
     "EvalQuestionSchema",
     "EvalRunResult",
+    "EvaluatedCandidate",
     "EvidenceLink",
     "FailureMode",
+    "HardwareSizingBounds",
+    "IRBoundary",
+    "IRComponent",
+    "IRConnection",
     "InterviewAnswer",
     "InterviewQuestion",
     "InterviewRequest",
@@ -79,9 +133,13 @@ __all__ = [
     "KnowledgeChunk",
     "KnowledgeFilter",
     "KnowledgeIngestRequest",
+    "OperationalConstraints",
+    "PatchOperation",
+    "PatchResultResponse",
     "PlanRequest",
     "ProjectCreate",
     "ProjectResponse",
+    "ProtocolType",
     "SearchQuery",
     "SearchResponse",
     "SearchResult",
@@ -91,5 +149,3 @@ __all__ = [
     "ValidationIssue",
     "ValidationResult",
 ]
-
-

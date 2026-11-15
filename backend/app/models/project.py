@@ -122,6 +122,9 @@ class Design(Base):
         String(16), nullable=False, default="valid"
     )
     creator: Mapped[str] = mapped_column(String(16), nullable=False, default="planner")
+    architecture_ir: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONType, nullable=True, default=None
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
     )
@@ -147,6 +150,14 @@ class Design(Base):
         cascade="all, delete-orphan",
         order_by="ValidationIssueRecord.sort_order",
     )
+
+    def get_architecture_ir(self) -> Any | None:
+        """Returns the parsed ArchitectureIR instance if stored, else None."""
+        if not self.architecture_ir:
+            return None
+        from app.schemas.architecture_ir import ArchitectureIR
+
+        return ArchitectureIR.model_validate(self.architecture_ir)
 
 
 class DesignNodeRecord(Base):
@@ -182,9 +193,7 @@ class DesignNodeRecord(Base):
     alternatives: Mapped[list[str]] = mapped_column(
         JSONType, nullable=False, default=list
     )
-    position: Mapped[dict[str, float] | None] = mapped_column(
-        JSONType, nullable=True
-    )
+    position: Mapped[dict[str, float] | None] = mapped_column(JSONType, nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     design: Mapped[Design] = relationship(back_populates="nodes")

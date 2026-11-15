@@ -21,7 +21,18 @@
 4. **Hugging Face Bucket Integration**: Model weights for `DeepSeek-R1-Distill-Qwen-32B` hosted in user bucket `keshavrao887/DeepSeek-R1-Distill-Qwen-32B-bucket` are supported via configuration settings and the automated `scripts/sync_model_bucket.ps1` synchronization utility.
 5. **Immutable Design Version Snapshots**: Proposals are persisted as append-only `DesignVersion` records linked to parent `Project` entities, preserving exact requirements, node/edge configurations, evidence citations, alternative tradeoffs, and deterministic validation issues.
 
-## Post-Phase 6 Decisions (docs alignment)
+## Blueprint v2.0 Decisions (Canonical Architecture IR & Multi-Perspective Engine)
+1. **Canonical Architecture Intermediate Representation (Architecture IR v2.0)**: Decouple visual canvas representation (React Flow coordinates) from technical semantics. The LLM never draws boxes or computes visual layout; it outputs structured Architecture IR.
+2. **Single Core, Dual Audience UX**: Both Guided Mode (Learners/Founders) and Professional Mode (Senior Architects) share the identical Architecture IR schema, RAG evidence corpus, and deterministic validation rules.
+3. **One Canonical Graph, Six Deterministic Perspective Projections**: Context (C4 L1), Container/HLD (C4 L2 Default), Cloud Deployment, Sequence/Data Flow, Data/Storage, and Network/Security are projected deterministically from the single IR using ELK.js layout algorithms.
+4. **Analytical Workload & Resource-Based Cost Modeling**: Replace arbitrary user count tiers with a formal workload model (DAU, PCU, Peak RPS, Read/Write split, Cache hit rate, working set memory) and resource-based cloud pricing formulas.
+5. **Overengineering & Anti-Pattern Detection**: Deterministic heuristic rules evaluate component necessity, penalizing unneeded distributed messaging or microservice sprawl on low-throughput workloads.
+6. **ELK.js Deterministic Layout Engine**: Piped React Flow nodes and edges through Eclipse Layout Kernel (`elkjs`) with hierarchical layered algorithms, rank constraints, and automatic boundary padding, replacing fragile manual drag-and-drop coordinate math with reproducible layouts.
+7. **Separation of Architectural Perspectives**: System Context (C4 L1), Container/HLD (C4 L2 Default), Cloud Deployment (Multi-AZ VPC), and Sequence & Event Flow are rendered as distinct, specialized views linked to the same canonical graph state rather than mixed onto an overwhelming single canvas.
+8. **Mathematical Workload Queueing Model**: Discarded static user counts in favor of explicit analytical derivations (DAU = Registered × 0.15, PCU = DAU × 0.10, Peak RPS = (PCU × Actions/min) / 60, DB RPS with cache offload, and working set RAM with 25% safety headroom).
+9. **Multi-Cloud Resource Rate Cards**: Pricing engine estimates costs against real provider rate cards for AWS us-east-1, GCP us-central1, Azure eastus, and amortized Bare-Metal self-hosted, generating serverless trade-off comparisons and automated FinOps recommendations.
+10. **Anti-Pattern Guardrails**: Pure-function validation rules catch architectural anti-patterns (`no-overengineering`, `no-sync-chain`, `no-dual-writes`, `read-write-split`) with zero I/O overhead.
+
 1. **LlamaIndex for RAG, LangGraph for agents**: LlamaIndex handles ingestion, chunking, embedding, hybrid retrieval, and reranking; LangGraph orchestrates the planner, redesign, refine, score, and canvas smart suggestions.
 2. **Normalized design storage**: replace the denormalized `design_versions` JSONB row with `designs`, `design_nodes`, `design_edges`, `node_evidence`, `validation_issues`, and `requirements` tables.
 3. **Authoritative corpus**: everything under `rag_knowledge_base/` (books included) is ingested; collection = top-level folder.

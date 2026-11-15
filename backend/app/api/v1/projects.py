@@ -3,11 +3,15 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.models.project import Project
 from app.repositories import ProjectRepository
+from app.schemas.capacity import ArchitectureCapacityReport, WorkloadInput
+from app.schemas.cost import ArchitectureCostReport, CloudProvider
+from app.schemas.patch import ArchitecturePatchRequest, PatchResultResponse
 from app.schemas.planner import (
     DesignVersionResponse,
     InterviewRequest,
@@ -17,9 +21,12 @@ from app.schemas.planner import (
     ProjectResponse,
     RedesignRequest,
 )
+from app.services.architecture.patch_service import PatchService
 from app.services.catalog.catalog_service import catalog_service
+from app.services.cost.pricing_engine import calculate_cost_report
 from app.services.knowledge.service import KnowledgeService, get_knowledge_service
 from app.services.planner.planner_service import PlannerService
+from app.services.simulation.capacity_model import calculate_architecture_capacity
 from app.services.validator.validator_service import ValidatorService
 
 router = APIRouter(prefix="/projects", tags=["projects", "planner"])
@@ -140,9 +147,7 @@ async def generate_plan(
     try:
         return await planner_service.generate_plan(project_id, req, db)
     except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=str(e)
-        ) from e
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -163,13 +168,9 @@ async def redesign(
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:
     try:
-        version, affected_node_ids = await planner_service.redesign(
-            project_id, req, db
-        )
+        version, affected_node_ids = await planner_service.redesign(project_id, req, db)
     except LookupError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=str(e)
-        ) from e
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
@@ -212,3 +213,78 @@ async def get_latest_design_version(
             detail=f"No design versions found for project '{project_id}'.",
         )
     return v
+
+
+@router.post(
+    "/{project_id}/patch",
+    response_model=PatchResultResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Apply an incremental patch to the architecture without LLM regeneration",
+)
+async def patch_architecture(
+    project_id: uuid.UUID,
+    req: ArchitecturePatchRequest,
+    db: AsyncSession = Depends(get_db),
+) -> PatchResultResponse:
+    """Applies an atomic mutation (replace, scale, connect) to the latest design."""
+    service = PatchService(db)
+    try:
+        return await service.apply_patch(project_id, req)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+        ) from e
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Architecture patch failed: {e}",
+        ) from e
+
+
+class CostCalculationRequest(BaseModel):
+    workload: WorkloadInput | None = None
+    provider: CloudProvider = CloudProvider.AWS
+
+
+@router.post(
+    "/{project_id}/capacity",
+    response_model=ArchitectureCapacityReport,
+    summary="Compute mathematical workload capacity and component headroom",
+)
+async def get_project_capacity(
+    project_id: uuid.UUID,
+    workload: WorkloadInput | None = None,
+    db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> ArchitectureCapacityReport:
+    """Calculates peak RPS, PCU, and component safety headroom for the latest design."""
+    latest = await planner_service.get_latest_design_version(project_id, db)
+    if not latest:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No design versions found for project '{project_id}'.",
+        )
+    return calculate_architecture_capacity(latest.nodes, workload)
+
+
+@router.post(
+    "/{project_id}/cost",
+    response_model=ArchitectureCostReport,
+    summary="Compute multi-cloud resource-based pricing and FinOps report",
+)
+async def get_project_cost(
+    project_id: uuid.UUID,
+    req: CostCalculationRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> ArchitectureCostReport:
+    """Calculates multi-cloud pricing comparison, egress, and FinOps optimizations."""
+    latest = await planner_service.get_latest_design_version(project_id, db)
+    if not latest:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No design versions found for project '{project_id}'.",
+        )
+    workload = req.workload if req else None
+    provider = req.provider if req else CloudProvider.AWS
+    return calculate_cost_report(latest.nodes, workload, provider)

@@ -502,7 +502,6 @@ class CatalogService:
             "edges_inserted": edges_seeded,
         }
 
-
     async def _sync_component_links(self, db: AsyncSession) -> None:
         """Resolve compatibility slugs to component IDs and mirror alternatives."""
         ids = {

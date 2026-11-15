@@ -492,9 +492,7 @@ def downgrade() -> None:
         sa.Column("is_valid", sa.Boolean(), server_default="true", nullable=False),
         _created_at(),
     )
-    op.create_index(
-        "ix_design_versions_project_id", "design_versions", ["project_id"]
-    )
+    op.create_index("ix_design_versions_project_id", "design_versions", ["project_id"])
     op.create_index(
         "ix_design_versions_project_version",
         "design_versions",

@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -72,6 +73,7 @@ class Settings(BaseSettings):
         if ":" in user_pass:
             user, password = user_pass.split(":", 1)
             from urllib.parse import quote_plus, unquote_plus
+
             unquoted = unquote_plus(password)
             encoded_password = quote_plus(unquoted)
             return f"{prefix}://{user}:{encoded_password}@{host_db}"

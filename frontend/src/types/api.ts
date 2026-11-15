@@ -158,3 +158,296 @@ export interface DesignVersionResponse {
   created_at: string
   affected_node_ids?: string[]
 }
+
+// ─── Canonical Architecture Intermediate Representation (Architecture IR v2.0) ─
+
+export type ArchitectureLayer =
+  | 'client'
+  | 'edge'
+  | 'gateway'
+  | 'compute'
+  | 'data'
+  | 'async'
+  | 'storage'
+  | 'security'
+  | 'observability'
+
+export type ProtocolType =
+  | 'HTTP/REST'
+  | 'gRPC'
+  | 'GraphQL'
+  | 'WebSocket'
+  | 'SQL'
+  | 'RESP'
+  | 'Kafka'
+  | 'AMQP'
+  | 'S3 API'
+  | 'DNS'
+  | 'TCP'
+
+export type CommunicationPattern =
+  | 'sync_request_response'
+  | 'async_event_publish'
+  | 'streaming'
+  | 'cache_aside'
+  | 'write_through'
+  | 'batch'
+
+export type BoundaryType =
+  | 'system_context'
+  | 'cloud_region'
+  | 'availability_zone'
+  | 'vpc'
+  | 'private_subnet'
+  | 'public_subnet'
+  | 'k8s_namespace'
+  | 'security_enclave'
+
+export interface ComponentScaling {
+  min_replicas: number
+  max_replicas: number
+  current_replicas: number
+  auto_scaling: boolean
+  target_cpu_utilization?: number | null
+}
+
+export interface ComponentResourceSpec {
+  vcpu: number
+  ram_gb: number
+  storage_gb: number
+  iops?: number | null
+  bandwidth_mbps?: number | null
+}
+
+export interface IRComponent {
+  id: string
+  catalog_slug: string
+  category: string
+  name: string
+  layer: ArchitectureLayer
+  purpose: string
+  boundary_id?: string | null
+  scaling: ComponentScaling
+  resources: ComponentResourceSpec
+  configuration: Record<string, any>
+  requirement_ids: string[]
+  decision_id?: string | null
+  evidence_ids: string[]
+  assumptions: string[]
+  alternatives_considered: string[]
+}
+
+export interface IRConnection {
+  id: string
+  source_id: string
+  target_id: string
+  protocol: ProtocolType
+  pattern: CommunicationPattern
+  data_classification: string
+  payload_description: string
+  synchronous: boolean
+  timeout_ms?: number | null
+  retry_count?: number | null
+}
+
+export interface IRBoundary {
+  id: string
+  name: string
+  type: BoundaryType
+  parent_boundary_id?: string | null
+  metadata: Record<string, any>
+}
+
+export interface ArchitectureIR {
+  schema_version: string
+  project_id: string
+  architecture_id: string
+  version: number
+  parent_version?: number | null
+  created_at: string
+  title: string
+  summary: string
+  boundaries: IRBoundary[]
+  components: IRComponent[]
+  connections: IRConnection[]
+  requirements: DesignRequirements
+  layout_metadata: Record<string, { x: number; y: number }>
+}
+
+// ─── Architecture Decision Records (ADRs) ────────────────────────────────────
+
+export type DecisionStatus = 'proposed' | 'accepted' | 'superseded' | 'rejected'
+
+export interface CriteriaScore {
+  criterion: string
+  raw_score: number
+  weight: number
+  weighted_score: number
+  justification: string
+}
+
+export interface EvaluatedCandidate {
+  slug: string
+  name: string
+  is_feasible: boolean
+  elimination_reason?: string | null
+  scores: CriteriaScore[]
+  total_score: number
+  pros: string[]
+  cons: string[]
+}
+
+export interface DecisionContext {
+  problem_statement: string
+  requirement_ids: string[]
+  target_qps: number
+  max_latency_ms?: number | null
+  durability_required: boolean
+  strict_consistency_required: boolean
+  budget_tier: string
+}
+
+export interface ArchitectureDecisionRecord {
+  id: string
+  title: string
+  status: DecisionStatus
+  category: string
+  context: DecisionContext
+  selected_candidate: string
+  selected_candidate_name: string
+  evaluated_candidates: EvaluatedCandidate[]
+  rationale: string
+  consequences: string[]
+  evidence_links: EvidenceLink[]
+}
+
+// ─── Incremental Patch Engine Types ──────────────────────────────────────────
+
+export type PatchOperation =
+  | 'replace_component'
+  | 'add_component'
+  | 'remove_component'
+  | 'update_scaling'
+  | 'add_connection'
+  | 'remove_connection'
+  | 'update_layout'
+
+export interface ArchitecturePatchRequest {
+  operation: PatchOperation
+  target_id: string
+  parameters?: Record<string, any>
+  rationale?: string | null
+}
+
+export interface PatchResultResponse {
+  success: boolean
+  message: string
+  design: DesignVersionResponse
+  architecture_ir: ArchitectureIR
+  diff: DesignDiff
+  validation: ValidationResult
+}
+
+// ─── Multi-Perspective View Types ───────────────────────────────────────────
+
+export type ArchitecturePerspective =
+  | 'container'   // C4 Level 2 Container Canvas (Default HLD, Image 1 style)
+  | 'context'     // C4 Level 1 System Context (Actors, System Boundary, External Services)
+  | 'deployment'  // Cloud Deployment Topology (Region, VPC, AZ-1, AZ-2, Subnets, Image 2 style)
+  | 'sequence'    // Sequence & Event Flow (Step-by-step transaction walkthrough)
+
+// ─── Capacity & Workload Simulation Types ────────────────────────────────────
+
+export interface WorkloadInput {
+  registered_users?: number
+  active_user_ratio?: number
+  concurrency_ratio?: number
+  actions_per_minute?: number
+  read_ratio?: number
+  cache_hit_rate?: number
+  avg_entity_size_kb?: number
+  avg_payload_size_kb?: number
+}
+
+export interface WorkloadMetrics {
+  dau: number
+  peak_concurrent_users: number
+  peak_rps: number
+  read_rps: number
+  write_rps: number
+  db_read_rps: number
+  db_write_rps: number
+  working_set_memory_gb: number
+  monthly_egress_gb: number
+  monthly_requests: number
+}
+
+export interface ComponentCapacitySpec {
+  component_id: string
+  slug: string
+  category: string
+  recommended_replicas: number
+  recommended_vcpu: number
+  recommended_ram_gb: number
+  max_supported_qps: number
+  headroom_pct: number
+}
+
+export interface ArchitectureCapacityReport {
+  workload: WorkloadInput
+  metrics: WorkloadMetrics
+  components: ComponentCapacitySpec[]
+  total_recommended_vcpu: number
+  total_recommended_ram_gb: number
+  bottleneck_component_id?: string | null
+  system_headroom_pct: number
+}
+
+// ─── Resource Pricing & FinOps Types ────────────────────────────────────────
+
+export type CloudProvider = 'aws' | 'gcp' | 'azure' | 'self_hosted'
+
+export interface ComponentCostItem {
+  component_id: string
+  slug: string
+  category: string
+  replicas: number
+  vcpu_per_replica: number
+  ram_gb_per_replica: number
+  monthly_compute_usd: number
+  monthly_storage_usd: number
+  monthly_total_usd: number
+}
+
+export interface ProviderCostComparison {
+  provider: string
+  monthly_total_usd: number
+  compute_usd: number
+  database_usd: number
+  cache_usd: number
+  storage_usd: number
+  egress_usd: number
+  primary_cost_driver: string
+}
+
+export interface ArchitectureCostReport {
+  currency: string
+  selected_provider: string
+  workload_metrics: WorkloadMetrics
+  monthly_total_usd: number
+  compute_total_usd: number
+  database_total_usd: number
+  cache_total_usd: number
+  storage_total_usd: number
+  egress_total_usd: number
+  serverless_monthly_total_usd: number
+  items: ComponentCostItem[]
+  provider_comparison: Record<string, ProviderCostComparison>
+  primary_cost_drivers: string[]
+  finops_recommendations: string[]
+}
+
+
+
+
+

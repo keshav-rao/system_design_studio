@@ -10,14 +10,24 @@ Orchestrates:
 
 import json
 import logging
+import uuid
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from app.schemas.architecture_ir import (
+    ArchitectureIR,
+    ArchitectureLayer,
+    ComponentScaling,
+    IRComponent,
+    IRConnection,
+    ProtocolType,
+)
 from app.schemas.knowledge import SearchQuery
 from app.schemas.planner import ArchitectureProposal, EvidenceLink
 from app.schemas.validator import DesignRequirements
 from app.services.catalog.catalog_service import CatalogService
+from app.services.intelligence.adr_service import ADRService
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.providers.base import BaseLLMAdapter
 from app.services.validator.validator_service import ValidatorService
@@ -35,6 +45,8 @@ class PlannerState(TypedDict, total=False):
     catalog_context: list[str]
     raw_llm_output: str | None
     proposal: dict[str, Any] | None
+    architecture_ir: dict[str, Any] | None
+    adrs: list[dict[str, Any]] | None
     validation_issues: list[dict[str, Any]]
     is_valid: bool
     retry_count: int
@@ -56,6 +68,7 @@ class ArchitecturePlannerGraph:
         self.knowledge = knowledge_service
         self.catalog = catalog_service
         self.validator = validator_service or ValidatorService()
+        self.adr_service = ADRService()
         self.workflow = self._build_graph()
 
     def _build_graph(self) -> Any:
@@ -68,6 +81,7 @@ class ArchitecturePlannerGraph:
         workflow.add_node("parse_and_validate", self._parse_and_validate_node)
         workflow.add_node("reflect_and_retry", self._reflect_and_retry_node)
         workflow.add_node("run_deterministic_validator", self._run_validator_node)
+        workflow.add_node("compile_canonical_ir", self._compile_canonical_ir_node)
 
         # Set entry point
         workflow.set_entry_point("retrieve_evidence")
@@ -89,7 +103,8 @@ class ArchitecturePlannerGraph:
         )
 
         workflow.add_edge("reflect_and_retry", "generate_proposal")
-        workflow.add_edge("run_deterministic_validator", END)
+        workflow.add_edge("run_deterministic_validator", "compile_canonical_ir")
+        workflow.add_edge("compile_canonical_ir", END)
 
         return workflow.compile()
 
@@ -181,9 +196,7 @@ class ArchitecturePlannerGraph:
             )
 
         prompt = "\n".join(prompt_lines)
-        raw_output = await self.llm.generate(
-            prompt=prompt, system_prompt=system_prompt
-        )
+        raw_output = await self.llm.generate(prompt=prompt, system_prompt=system_prompt)
 
         return {"raw_llm_output": raw_output}
 
@@ -245,6 +258,74 @@ class ArchitecturePlannerGraph:
             "is_valid": val_result.valid,
         }
 
+    async def _compile_canonical_ir_node(self, state: PlannerState) -> dict[str, Any]:
+        """Synthesizes ADRs and compiles the canonical ArchitectureIR graph."""
+        prop_data = state.get("proposal")
+        if not prop_data:
+            return {}
+
+        proposal = ArchitectureProposal.model_validate(prop_data)
+
+        # Build IR components from proposal.nodes
+        components: list[IRComponent] = []
+        layout: dict[str, dict[str, float]] = {}
+        for node in proposal.nodes:
+            layer_val = node.layer.lower()
+            if layer_val not in ArchitectureLayer._value2member_map_:
+                layer_val = "compute"
+            comp = IRComponent(
+                id=node.id,
+                catalog_slug=node.slug,
+                category=node.category,
+                name=node.label or node.slug,
+                layer=ArchitectureLayer(layer_val),
+                purpose=node.rationale or "System component",
+                scaling=ComponentScaling(current_replicas=node.replicas),
+                configuration=dict(node.config or {}),
+                requirement_ids=list(proposal.unaddressed_requirements or []),
+                evidence_ids=list(node.evidence_ids or []),
+                assumptions=list(node.assumptions or []),
+                alternatives_considered=list(node.alternatives or []),
+            )
+            components.append(comp)
+            if node.position:
+                layout[node.id] = node.position
+
+        # Build IR connections from proposal.edges
+        connections: list[IRConnection] = []
+        for edge in proposal.edges:
+            conn = IRConnection(
+                id=f"conn-{edge.source_id}-to-{edge.target_id}",
+                source_id=edge.source_id,
+                target_id=edge.target_id,
+                protocol=ProtocolType.HTTP_REST,
+                payload_description=edge.label or "Data flow",
+            )
+            connections.append(conn)
+
+        ir = ArchitectureIR(
+            project_id=uuid.uuid4(),
+            title=proposal.title,
+            summary=proposal.summary,
+            components=components,
+            connections=connections,
+            requirements=proposal.requirements,
+            layout_metadata=layout,
+        )
+
+        # Synthesize ADRs using ADRService
+        evidence_objs = [
+            EvidenceLink.model_validate(e) for e in state.get("retrieved_evidence", [])
+        ]
+        adrs = self.adr_service.generate_adrs_for_architecture(
+            ir, evidence_pool=evidence_objs
+        )
+
+        return {
+            "architecture_ir": ir.model_dump(mode="json"),
+            "adrs": [a.model_dump(mode="json") for a in adrs],
+        }
+
     # -----------------------------------------------------------------------
     # Public Execution
     # -----------------------------------------------------------------------
@@ -271,6 +352,8 @@ class ArchitecturePlannerGraph:
             "catalog_context": [],
             "raw_llm_output": None,
             "proposal": None,
+            "architecture_ir": None,
+            "adrs": None,
             "validation_issues": [],
             "is_valid": False,
             "retry_count": 0,

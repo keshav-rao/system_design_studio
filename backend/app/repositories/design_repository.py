@@ -98,6 +98,7 @@ class DesignRepository:
             open_questions=list(snapshot.open_questions),
             validation_status=validation_status(snapshot.validation_issues),
             creator=creator,
+            architecture_ir=snapshot.architecture_ir,
         )
         self.db.add(design)
 
@@ -275,6 +276,7 @@ class DesignRepository:
                 )
                 for i in design.issues
             ],
+            architecture_ir=design.architecture_ir,
         )
 
     @classmethod

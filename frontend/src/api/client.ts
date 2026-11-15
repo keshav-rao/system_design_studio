@@ -24,6 +24,12 @@ import type {
   PlanRequest,
   RedesignRequest,
   DesignVersionResponse,
+  ArchitecturePatchRequest,
+  PatchResultResponse,
+  WorkloadInput,
+  ArchitectureCapacityReport,
+  ArchitectureCostReport,
+  CloudProvider,
 } from '../types/api'
 import type { ComponentItem, ComponentListResponse } from '../types/catalog'
 
@@ -73,6 +79,30 @@ export const api = {
     request<any>(`/catalog/compatibility/check`, {
       method: 'POST',
       body: JSON.stringify({ source_slug: sourceSlug, target_slug: targetSlug }),
+    }),
+
+  // Incremental Patch Engine
+  patchArchitecture: (projectId: string, body: ArchitecturePatchRequest) =>
+    request<PatchResultResponse>(`/projects/${projectId}/patch`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Workload Capacity Simulation
+  getCapacity: (projectId: string, workload?: WorkloadInput) =>
+    request<ArchitectureCapacityReport>(`/projects/${projectId}/capacity`, {
+      method: 'POST',
+      body: JSON.stringify(workload ?? {}),
+    }),
+
+  // Multi-Cloud Resource Pricing & FinOps
+  getCostReport: (
+    projectId: string,
+    req?: { workload?: WorkloadInput; provider?: CloudProvider }
+  ) =>
+    request<ArchitectureCostReport>(`/projects/${projectId}/cost`, {
+      method: 'POST',
+      body: JSON.stringify(req ?? {}),
     }),
 }
 

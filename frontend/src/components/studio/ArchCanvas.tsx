@@ -28,9 +28,18 @@ import {
   ChevronDown,
   Layers,
   X,
+  Sparkles,
+  Server,
+  Workflow,
+  Cloud,
+  ArrowDownUp,
 } from 'lucide-react'
 import { ARCH_TEMPLATES } from '../../data/archTemplates'
 import LeftComponentPalette from './LeftComponentPalette'
+import { computeElkLayout } from '../../utils/elkLayout'
+import ContextView from './views/ContextView'
+import DeploymentView from './views/DeploymentView'
+import SequenceFlowView from './views/SequenceFlowView'
 
 // ── Category colors ──────────────────────────────────────────────────────────
 
@@ -96,8 +105,10 @@ function ArchNode({ data }: { data: any }) {
         {data.slug}
       </p>
       {data.replicas > 1 && (
-        <span className="text-[9px] font-mono mt-1 inline-block px-1.5 py-0.5 rounded"
-          style={{ background: colors.border + '30', color: colors.text }}>
+        <span
+          className="text-[9px] font-mono mt-1 inline-block px-1.5 py-0.5 rounded"
+          style={{ background: colors.border + '30', color: colors.text }}
+        >
           ×{data.replicas}
         </span>
       )}
@@ -131,7 +142,9 @@ function designNodesToFlow(nodes: DesignNode[], catalogItems?: ComponentItem[]):
     const idx = layerCount[n.layer] ?? 0
     layerCount[n.layer] = idx + 1
     const x = n.position?.x ?? (100 + idx * 260)
-    const item = catalogItems?.find((c) => c.slug === n.slug) ?? (window as any).__catalog?.find((c: any) => c.slug === n.slug)
+    const item =
+      catalogItems?.find((c) => c.slug === n.slug) ??
+      (window as any).__catalog?.find((c: any) => c.slug === n.slug)
     return {
       id: n.id,
       type: 'arch',
@@ -176,15 +189,17 @@ function ArchCanvasInner() {
     loadTemplate,
     activeTemplateId,
     addNode,
+    updateNodePositions,
   } = useStudioStore()
 
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, fitView } = useReactFlow()
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
 
   // Canvas layout states
   const [showLeftPalette, setShowLeftPalette] = useState(true)
   const [showTemplateMenu, setShowTemplateMenu] = useState(false)
   const [showLayerGuide, setShowLayerGuide] = useState(true)
+  const [isLayouting, setIsLayouting] = useState(false)
 
   // Expose catalog on window for designNodesToFlow helper
   useEffect(() => {
@@ -286,6 +301,34 @@ function ArchCanvasInner() {
     [screenToFlowPosition, addNode]
   )
 
+  // ── Auto-Layout (ELK.js) ────────────────────────────────────────────────
+  const handleAutoLayout = useCallback(
+    async (dir: 'DOWN' | 'RIGHT' = 'DOWN') => {
+      if (rfNodes.length === 0) return
+      setIsLayouting(true)
+      try {
+        const layoutRes = await computeElkLayout(rfNodes, rfEdges, { direction: dir })
+        setRfNodes(layoutRes.nodes)
+
+        // Sync new positions to store
+        const posMap: Record<string, { x: number; y: number }> = {}
+        for (const n of layoutRes.nodes) {
+          posMap[n.id] = n.position
+        }
+        updateNodePositions(posMap)
+
+        setTimeout(() => {
+          fitView({ padding: 0.25, duration: 400 })
+        }, 50)
+      } catch (err) {
+        console.error('Failed to run ELK layout:', err)
+      } finally {
+        setIsLayouting(false)
+      }
+    },
+    [rfNodes, rfEdges, setRfNodes, updateNodePositions, fitView]
+  )
+
   return (
     <div
       ref={reactFlowWrapper}
@@ -346,8 +389,20 @@ function ArchCanvasInner() {
             position="bottom-right"
           />
 
-          {/* Top Right Panel: Palette Toggle & Template Switcher */}
+          {/* Top Right Panel: ELK Layout, Palette Toggle & Template Switcher */}
           <Panel position="top-right" className="flex items-center gap-2">
+            {/* Auto-Layout (ELK.js) Button */}
+            <button
+              onClick={() => handleAutoLayout('DOWN')}
+              disabled={isLayouting}
+              className="flex items-center gap-1.5 px-3 py-2 bg-[#111726]/95 hover:bg-[#1a233b] text-indigo-300 hover:text-white text-xs font-semibold rounded-xl transition-all border border-indigo-500/50 shadow-lg backdrop-blur-md hover:border-indigo-400 disabled:opacity-50"
+              title="Automatically calculate professional hierarchical layout using ELK"
+            >
+              <Sparkles className={`w-3.5 h-3.5 text-indigo-400 ${isLayouting ? 'animate-spin' : ''}`} />
+              <span>{isLayouting ? 'Organizing...' : 'Auto-Layout (ELK)'}</span>
+            </button>
+
+            {/* Toggle Left Palette */}
             <button
               onClick={() => setShowLeftPalette((v) => !v)}
               className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl transition-all border shadow-lg backdrop-blur-md ${
@@ -361,6 +416,7 @@ function ArchCanvasInner() {
               <span>Components</span>
             </button>
 
+            {/* Template Dropdown */}
             <div className="relative">
               <button
                 onClick={() => setShowTemplateMenu((v) => !v)}
@@ -406,7 +462,7 @@ function ArchCanvasInner() {
             </div>
           </Panel>
 
-          {/* ── Requirement 3: Layer Guide Moved to Bottom Right ────────────── */}
+          {/* ── Requirement 3: Layer Guide in Bottom Right ────────────── */}
           <Panel position="bottom-right" className="mb-28 mr-0 flex flex-col items-end">
             {showLayerGuide ? (
               <div className="bg-[#111726]/95 border border-slate-700/80 rounded-xl p-3 text-[10px] font-mono space-y-1 backdrop-blur-md shadow-2xl w-44">
@@ -446,12 +502,87 @@ function ArchCanvasInner() {
   )
 }
 
-// ── Exported ArchCanvas with Provider ────────────────────────────────────────
+// ── Exported ArchCanvas with Universal Perspective Switcher ───────────────────
 
 export default function ArchCanvas() {
+  const { activePerspective, setPerspective } = useStudioStore()
+
   return (
-    <ReactFlowProvider>
-      <ArchCanvasInner />
-    </ReactFlowProvider>
+    <div className="w-full h-full flex flex-col relative overflow-hidden bg-[#0B0F17]">
+      {/* Top Universal Perspective Switcher Bar */}
+      <div className="h-12 bg-[#0c121e] border-b border-slate-800/80 px-4 flex items-center justify-between z-20 flex-shrink-0">
+        <div className="flex items-center gap-1.5 bg-[#111726] border border-slate-700/70 p-1 rounded-xl shadow-inner">
+          <button
+            onClick={() => setPerspective('container')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              activePerspective === 'container'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+            }`}
+            title="C4 Level 2 Container Canvas (Default HLD)"
+          >
+            <Server className="w-3.5 h-3.5" />
+            <span>Container (HLD)</span>
+          </button>
+
+          <button
+            onClick={() => setPerspective('context')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              activePerspective === 'context'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+            }`}
+            title="C4 Level 1 System Context Diagram"
+          >
+            <Workflow className="w-3.5 h-3.5" />
+            <span>System Context (C4 L1)</span>
+          </button>
+
+          <button
+            onClick={() => setPerspective('deployment')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              activePerspective === 'deployment'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+            }`}
+            title="Multi-AZ Cloud VPC Deployment Topology (Image 2 style)"
+          >
+            <Cloud className="w-3.5 h-3.5" />
+            <span>Deployment Topology</span>
+          </button>
+
+          <button
+            onClick={() => setPerspective('sequence')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              activePerspective === 'sequence'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+            }`}
+            title="Transaction Lifecycle & Sequence Flow"
+          >
+            <ArrowDownUp className="w-3.5 h-3.5" />
+            <span>Sequence Flow</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
+          <span className="hidden sm:inline">
+            Perspective: <strong className="text-indigo-400 uppercase">{activePerspective}</strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Main Content View Container */}
+      <div className="flex-1 w-full h-[calc(100%-48px)] relative overflow-hidden">
+        {activePerspective === 'container' && (
+          <ReactFlowProvider>
+            <ArchCanvasInner />
+          </ReactFlowProvider>
+        )}
+        {activePerspective === 'context' && <ContextView />}
+        {activePerspective === 'deployment' && <DeploymentView />}
+        {activePerspective === 'sequence' && <SequenceFlowView />}
+      </div>
+    </div>
   )
 }

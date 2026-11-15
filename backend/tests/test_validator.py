@@ -36,6 +36,7 @@ from app.services.validator.validator_service import ValidatorService
 # Helper factory
 # ---------------------------------------------------------------------------
 
+
 def _node(
     id: str,
     slug: str,
@@ -494,10 +495,20 @@ class TestThroughputBottleneck:
     def test_pass_balanced_throughput(self) -> None:
         design = DesignDocument(
             nodes=[
-                _node("app", "fastapi", "compute", "application",
-                      limits={"max_throughput_qps": 10000}),
-                _node("db", "postgresql", "database", "data",
-                      limits={"max_throughput_qps": 8000}),
+                _node(
+                    "app",
+                    "fastapi",
+                    "compute",
+                    "application",
+                    limits={"max_throughput_qps": 10000},
+                ),
+                _node(
+                    "db",
+                    "postgresql",
+                    "database",
+                    "data",
+                    limits={"max_throughput_qps": 8000},
+                ),
             ],
             edges=[_edge("app", "db")],
         )
@@ -507,10 +518,20 @@ class TestThroughputBottleneck:
     def test_fail_severe_bottleneck(self) -> None:
         design = DesignDocument(
             nodes=[
-                _node("app", "fastapi", "compute", "application",
-                      limits={"max_throughput_qps": 50000}),
-                _node("db", "postgresql", "database", "data",
-                      limits={"max_throughput_qps": 5000}),
+                _node(
+                    "app",
+                    "fastapi",
+                    "compute",
+                    "application",
+                    limits={"max_throughput_qps": 50000},
+                ),
+                _node(
+                    "db",
+                    "postgresql",
+                    "database",
+                    "data",
+                    limits={"max_throughput_qps": 5000},
+                ),
             ],
             edges=[_edge("app", "db")],
         )
@@ -543,8 +564,13 @@ class TestValidatorService:
             nodes=[
                 _node("cdn", "cloudflare", "cdn", "edge"),
                 _node("gw", "kong", "gateway", "gateway"),
-                _node("app", "fastapi", "compute", "application",
-                      limits={"max_throughput_qps": 20000}),
+                _node(
+                    "app",
+                    "fastapi",
+                    "compute",
+                    "application",
+                    limits={"max_throughput_qps": 20000},
+                ),
                 _node("cache", "redis", "cache", "data", replicas=2),
                 _node("db", "postgresql", "database", "data", replicas=3),
                 _node("q", "rabbitmq", "queue", "async", replicas=2),
@@ -567,7 +593,7 @@ class TestValidatorService:
 
         assert result.valid is True
         assert result.errors == 0
-        assert len(result.rules_executed) == 12
+        assert len(result.rules_executed) == 16
         assert result.elapsed_ms < 1000  # must be fast
 
     def test_broken_design_has_errors(self) -> None:
@@ -604,6 +630,10 @@ class TestValidatorService:
             "data-store-required",
             "multi-region-consistency",
             "throughput-bottleneck",
+            "no-overengineering",
+            "no-sync-chain",
+            "no-dual-writes",
+            "read-write-split",
         }
         assert set(svc.rule_ids) == expected_rules
 
@@ -615,11 +645,9 @@ class TestValidatorService:
         nodes = []
         edges = []
         for i in range(100):
-            nodes.append(
-                _node(f"n{i}", f"svc-{i}", "compute", "application")
-            )
+            nodes.append(_node(f"n{i}", f"svc-{i}", "compute", "application"))
         for i in range(99):
-            edges.append(_edge(f"n{i}", f"n{i+1}"))
+            edges.append(_edge(f"n{i}", f"n{i + 1}"))
 
         design = DesignDocument(
             nodes=nodes,
@@ -633,7 +661,7 @@ class TestValidatorService:
         elapsed = time.perf_counter() - start
 
         assert elapsed < 1.0, f"Validation took {elapsed:.3f}s, must be < 1s"
-        assert len(result.rules_executed) == 12
+        assert len(result.rules_executed) == 16
 
 
 # =========================================================================
@@ -670,7 +698,7 @@ async def test_validate_endpoint(async_client: Any) -> None:
     assert "issues" in data
     assert "rules_executed" in data
     assert isinstance(data["rules_executed"], list)
-    assert len(data["rules_executed"]) == 12
+    assert len(data["rules_executed"]) == 16
 
 
 @pytest.mark.asyncio
@@ -680,7 +708,7 @@ async def test_list_rules_endpoint(async_client: Any) -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert "rules" in data
-    assert len(data["rules"]) == 12
+    assert len(data["rules"]) == 16
 
 
 @pytest.mark.asyncio
@@ -691,4 +719,3 @@ async def test_validate_empty_design_rejected(async_client: Any) -> None:
         json={"nodes": []},
     )
     assert resp.status_code == 422  # Pydantic validation error
-

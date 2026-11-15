@@ -31,18 +31,18 @@ class MockLLMAdapter(BaseLLMAdapter):
 
         prompt_lower = prompt.lower()
         if (
-            "video" in prompt_lower
-            or "youtube" in prompt_lower
-            or "stream" in prompt_lower
-        ):
-            return json.dumps(self._build_video_streaming_proposal(), indent=2)
-
-        if (
             "tinder" in prompt_lower
             or "dating" in prompt_lower
             or "match" in prompt_lower
         ):
             return json.dumps(self._build_dating_app_proposal(), indent=2)
+
+        if (
+            "video" in prompt_lower
+            or "youtube" in prompt_lower
+            or "transcoding" in prompt_lower
+        ):
+            return json.dumps(self._build_video_streaming_proposal(), indent=2)
 
         return json.dumps(self._build_generic_proposal(), indent=2)
 

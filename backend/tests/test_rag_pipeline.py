@@ -160,7 +160,7 @@ async def test_cross_encoder_reranker_uses_llamaindex_postprocessor() -> None:
         )
 
     reranker = ConfigurableReranker(
-        provider="cross-encoder", postprocessor=FakeRerank()
+        enabled=True, provider="cross-encoder", postprocessor=FakeRerank()
     )
     out = await reranker.rerank(
         "q", [result("a", "postgres"), result("b", "redis")], top_k=1
