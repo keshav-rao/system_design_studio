@@ -47,296 +47,216 @@ class MockLLMAdapter(BaseLLMAdapter):
         return json.dumps(self._build_generic_proposal(), indent=2)
 
     def _build_video_streaming_proposal(self) -> dict[str, Any]:
-        """High-scale YouTube-like video streaming architecture."""
+        """Detailed, workflow-grounded video platform proposal for offline mode."""
+        specs = [
+            ("client", "mobile-web-client", "Mobile App / Web App / TV", "client", 40, 410, "Viewers watch and search; creators upload and manage videos."),
+            ("cdn", "cloudflare-cdn", "CDN · Published Media Only", "edge", 280, 100, "Delivers public, authorized HLS/DASH manifests and segments; never reads raw uploads."),
+            ("gateway", "kong-api-gateway", "API Gateway · Rate Limited", "gateway", 280, 420, "Routes HTTPS APIs, validates tokens, applies rate limits, and protects services."),
+            ("auth", "jwt-auth-service", "Authentication", "security", 540, 40, "Owns identity and token verification; account records are authoritative in PostgreSQL."),
+            ("user", "go-microservice", "User & Channel Service", "application", 540, 145, "Owns creator profiles, channels, and account preferences."),
+            ("upload", "go-microservice", "Upload Service", "application", 540, 250, "Creates upload records and short-lived signed upload URLs; does not proxy large files."),
+            ("moderation", "go-microservice", "Content Moderation Service", "application", 540, 355, "Scans uploaded media and metadata; only approved assets enter transcoding."),
+            ("transcode", "celery-worker", "Transcoding Workers", "compute", 540, 460, "Idempotently transcode approved originals into multiple bitrate/resolution renditions."),
+            ("packaging", "celery-worker", "Packaging & Manifest Generator", "compute", 540, 565, "Packages renditions and writes HLS playlists / DASH manifests."),
+            ("thumbnail", "celery-worker", "Thumbnail Generator", "compute", 540, 670, "Extracts preview images and stores them with published media."),
+            ("watch", "go-microservice", "Watch Service", "application", 820, 145, "Reads published video metadata and watch state for playback pages."),
+            ("play", "go-microservice", "Playback Session Service", "application", 820, 250, "Creates playback sessions and returns signed manifest URLs."),
+            ("entitlement", "go-microservice", "Entitlement Service", "application", 820, 355, "Checks subscription, regional, age, and content access rules before playback."),
+            ("drm", "go-microservice", "DRM / License Service", "application", 820, 460, "Issues playback keys only after entitlement succeeds for protected content."),
+            ("search", "go-microservice", "Search Service", "application", 820, 565, "Queries derived video/channel search index and autocomplete."),
+            ("recommend", "go-microservice", "Recommendation Service", "application", 820, 670, "Builds personalized feeds from asynchronously maintained viewing features."),
+            ("social", "go-microservice", "Social & Comment Service", "application", 1100, 145, "Owns likes, comments, and creator community interactions."),
+            ("ingestion", "go-microservice", "Playback Event Ingestion", "application", 1100, 250, "Accepts batched view, progress, and playback quality telemetry."),
+            ("analytics", "go-microservice", "Analytics & View Count", "application", 1100, 355, "Aggregates deduplicated viewing events and creator metrics."),
+            ("notification", "go-microservice", "Notification Service", "application", 1100, 460, "Sends upload, comment, and live-stream alerts with retry status."),
+            ("broker", "apache-kafka", "Kafka · Domain Event Stream", "async", 1100, 600, "Durable event topics fan out upload, playback, social, and catalog changes."),
+            ("websocket", "websocket-gateway", "WebSocket Gateway", "gateway", 1100, 720, "Maintains live-chat and comment update connections."),
+            ("main_db", "postgresql", "PostgreSQL · Authoritative Catalog", "data", 1400, 40, "System of record for users, channels, video lifecycle/metadata, entitlements, and comments; services own bounded schemas."),
+            ("raw_video", "aws-s3", "Private Object Storage · Raw", "storage", 1400, 175, "Private originals uploaded with signed URLs; available to moderation/transcoding only."),
+            ("transcoded_video", "aws-s3", "Published Object Storage · HLS/DASH", "storage", 1400, 310, "Approved renditions, playlists, and thumbnails; CDN origin for playback."),
+            ("redis", "redis-cache", "Redis · Derived Hot Cache", "data", 1400, 445, "Derived and evictable hot metadata, playback sessions, and recommendation features; never authoritative."),
+            ("search_index", "elasticsearch", "Search Index · Derived", "data", 1400, 580, "Rebuildable discovery index projected from catalog events."),
+            ("olap", "clickhouse-olap", "Analytics Warehouse · Derived", "data", 1400, 715, "Derived append-oriented aggregates for creator dashboards and offline model training."),
+            ("push", "firebase-fcm", "Push Providers · FCM / APNs / WebPush", "infra", 1400, 850, "External delivery providers; not a source of notification state."),
+            ("dlq", "apache-kafka", "Dead-Letter Topic", "async", 1100, 850, "Quarantines poison events after bounded retries for inspection and replay."),
+            ("observability", "opentelemetry-collector", "Observability · Metrics / Logs / Traces", "observability", 820, 850, "Correlates requests, transcode jobs, queue lag, delivery errors, and service health."),
+        ]
+        category_by_slug = {
+            "mobile-web-client": "client",
+            "cloudflare-cdn": "cdn",
+            "kong-api-gateway": "gateway",
+            "websocket-gateway": "gateway",
+            "jwt-auth-service": "auth",
+            "go-microservice": "compute",
+            "celery-worker": "compute",
+            "apache-kafka": "streaming",
+            "postgresql": "database",
+            "aws-s3": "storage",
+            "redis-cache": "cache",
+            "elasticsearch": "search",
+            "clickhouse-olap": "analytics",
+            "firebase-fcm": "notification",
+            "opentelemetry-collector": "observability",
+        }
+        nodes: list[dict[str, Any]] = []
+        for node_id, slug, label, layer, x, y, rationale in specs:
+            category = category_by_slug[slug]
+            replicas = 3 if layer in ("data", "storage", "async") else 2 if layer in ("application", "gateway", "compute") else 1
+            nodes.append({"id": node_id, "slug": slug, "category": category, "layer": layer, "label": label, "rationale": rationale, "position": {"x": x, "y": y}, "replicas": replicas, "protocols": ["HTTPS"], "limits": {}})
+        pairs = [
+            ("client", "cdn", "HTTPS", "Request cached video manifest or segment"),
+            ("cdn", "client", "HTTPS", "Deliver authorized cached video segments"),
+            ("client", "gateway", "HTTPS", "Authenticated application API request"),
+            ("gateway", "auth", "HTTPS", "Validate access token and rate limit request"),
+            ("auth", "main_db", "SQL", "Read/write identity-owned account schema"),
+            ("gateway", "user", "HTTPS", "Read or update profile and channel"),
+            ("user", "main_db", "SQL", "Read/write user and channel service-owned schema"),
+            ("gateway", "upload", "HTTPS", "Create upload session"),
+            ("upload", "client", "HTTPS", "Return short-lived signed upload URL"),
+            ("client", "raw_video", "S3 API", "Resumable original upload using signed URL"),
+            ("upload", "main_db", "SQL", "Persist upload owner and lifecycle state"),
+            ("raw_video", "broker", "Kafka", "VideoUploaded event after object commit"),
+            ("broker", "moderation", "Kafka", "Queue media and metadata safety review"),
+            ("moderation", "raw_video", "S3 API", "Read private source for content scan"),
+            ("moderation", "main_db", "SQL", "Persist moderation-owned decision and audit records"),
+            ("moderation", "broker", "Kafka", "Publish ModerationApproved or Rejected"),
+            ("broker", "transcode", "Kafka", "Dispatch approved transcode job"),
+            ("transcode", "raw_video", "S3 API", "Read approved original by object key"),
+            ("transcode", "packaging", "Internal", "Write encoded bitrate renditions"),
+            ("packaging", "transcoded_video", "S3 API", "Persist HLS/DASH manifests and segments"),
+            ("transcode", "thumbnail", "Internal", "Send frame extraction task"),
+            ("thumbnail", "transcoded_video", "S3 API", "Store generated preview images"),
+            ("packaging", "broker", "Kafka", "Publish VideoReady with manifest and rendition metadata"),
+            ("broker", "upload", "Kafka", "Consume processing status for upload-owned lifecycle state"),
+            ("broker", "dlq", "Kafka", "Route repeatedly failed event after bounded retries"),
+            ("transcoded_video", "cdn", "HTTPS", "Serve published manifest/segment origin on cache miss"),
+            ("gateway", "play", "HTTPS", "Request playback session"),
+            ("play", "entitlement", "HTTPS", "Authorize video, region, and subscription"),
+            ("entitlement", "main_db", "SQL", "Read authoritative access and subscription state"),
+            ("play", "watch", "HTTPS", "Resolve published video and watch state"),
+            ("watch", "redis", "RESP", "Read-through hot catalog and playback cache"),
+            ("watch", "main_db", "SQL", "Read authoritative video metadata on cache miss"),
+            ("play", "client", "HTTPS", "Return signed manifest URL after authorization"),
+            ("play", "drm", "HTTPS", "Request content license for protected playback"),
+            ("drm", "client", "HTTPS", "Deliver playback license after entitlement check"),
+            ("gateway", "search", "HTTPS", "Search videos, channels, and playlists"),
+            ("search", "search_index", "HTTPS", "Query derived search index"),
+            ("broker", "search_index", "Kafka", "Project VideoPublished changes into search"),
+            ("gateway", "recommend", "HTTPS", "Request personalized home feed"),
+            ("recommend", "redis", "RESP", "Read derived user/video recommendation features"),
+            ("broker", "recommend", "Kafka", "Refresh feed features from user activity"),
+            ("gateway", "social", "HTTPS", "Create comment or like"),
+            ("social", "main_db", "SQL", "Persist authoritative comment and reaction"),
+            ("social", "broker", "Kafka", "Publish CommentCreated and LikeCreated"),
+            ("gateway", "ingestion", "HTTPS", "Submit batched playback telemetry"),
+            ("ingestion", "broker", "Kafka", "Publish deduplicated PlaybackEvent"),
+            ("broker", "analytics", "Kafka", "Consume playback and social event stream"),
+            ("analytics", "olap", "SQL", "Write derived view and creator aggregates"),
+            ("broker", "notification", "Kafka", "Consume upload, reply, and live events"),
+            ("notification", "push", "HTTPS", "Deliver retryable device notification"),
+            ("gateway", "websocket", "WebSocket", "Establish authenticated live connection"),
+            ("social", "websocket", "WebSocket", "Fan out new comments to live viewers"),
+            ("gateway", "observability", "OTLP", "Emit correlated request metrics, logs, and traces"),
+            ("transcode", "observability", "OTLP", "Report job duration, retries, and failures"),
+            ("broker", "observability", "OTLP", "Expose consumer lag and dead-letter counts"),
+        ]
         return {
-            "title": "YouTube-Scale Global Video Streaming & Transcoding Architecture",
-            "summary": (
-                "A globally distributed, fault-tolerant video streaming platform designed for high availability and low latency. "
-                "Global traffic enters through Cloudflare CDN for edge caching of video segments (HLS/DASH). "
-                "API requests are routed through Kong API Gateway to FastAPI backend application clusters. "
-                "Raw uploaded videos are stored in S3 Object Storage, triggering asynchronous transcoding jobs via RabbitMQ message queues. "
-                "Hot video metadata and viewing metrics are cached in high-throughput Redis clusters, "
-                "while persistent user, channel, and video catalog records are stored in multi-region PostgreSQL instances."
-            ),
-            "nodes": [
-                {
-                    "id": "edge_cdn",
-                    "slug": "cloudflare",
-                    "category": "cdn",
-                    "layer": "edge",
-                    "replicas": 3,
-                    "protocols": ["HTTPS", "HTTP"],
-                    "limits": {"max_throughput_qps": 100000},
-                },
-                {
-                    "id": "api_gw",
-                    "slug": "kong-gateway",
-                    "category": "gateway",
-                    "layer": "gateway",
-                    "replicas": 2,
-                    "protocols": ["HTTPS", "HTTP"],
-                    "limits": {"max_throughput_qps": 50000},
-                },
-                {
-                    "id": "app_backend",
-                    "slug": "fastapi",
-                    "category": "compute",
-                    "layer": "application",
-                    "replicas": 4,
-                    "protocols": ["HTTP", "TCP"],
-                    "limits": {"max_throughput_qps": 20000},
-                },
-                {
-                    "id": "metadata_cache",
-                    "slug": "redis-cache",
-                    "category": "cache",
-                    "layer": "data",
-                    "replicas": 3,
-                    "protocols": ["RESP", "TCP"],
-                    "limits": {"max_throughput_qps": 100000},
-                },
-                {
-                    "id": "primary_db",
-                    "slug": "postgresql",
-                    "category": "database",
-                    "layer": "data",
-                    "replicas": 2,
-                    "protocols": ["SQL", "TCP"],
-                    "limits": {"max_throughput_qps": 15000},
-                },
-                {
-                    "id": "transcode_queue",
-                    "slug": "rabbitmq",
-                    "category": "queue",
-                    "layer": "async",
-                    "replicas": 2,
-                    "protocols": ["AMQP", "TCP"],
-                    "limits": {"max_throughput_qps": 30000},
-                },
-                {
-                    "id": "video_storage",
-                    "slug": "s3",
-                    "category": "storage",
-                    "layer": "data",
-                    "replicas": 3,
-                    "protocols": ["HTTPS", "REST"],
-                    "limits": {"max_throughput_qps": 10000},
-                },
-            ],
-            "edges": [
-                {
-                    "source_id": "edge_cdn",
-                    "target_id": "api_gw",
-                    "protocol": "HTTPS",
-                    "label": "API Traffic",
-                },
-                {
-                    "source_id": "api_gw",
-                    "target_id": "app_backend",
-                    "protocol": "HTTP",
-                    "label": "Dynamic routing",
-                },
-                {
-                    "source_id": "app_backend",
-                    "target_id": "metadata_cache",
-                    "protocol": "RESP",
-                    "label": "Hot metadata read/write",
-                },
-                {
-                    "source_id": "app_backend",
-                    "target_id": "primary_db",
-                    "protocol": "SQL",
-                    "label": "Metadata persistence",
-                },
-                {
-                    "source_id": "app_backend",
-                    "target_id": "transcode_queue",
-                    "protocol": "AMQP",
-                    "label": "Publish transcode task",
-                },
-                {
-                    "source_id": "app_backend",
-                    "target_id": "video_storage",
-                    "protocol": "HTTPS",
-                    "label": "Video chunk upload/stream",
-                },
-            ],
-            "requirements": {
-                "expected_users": 1000000,
-                "expected_qps": 1000,
-                "availability_target": 99.99,
-                "data_durability_required": True,
-                "regions": 2,
-            },
+            "title": "Video Streaming Microservices Architecture",
+            "summary": "A video platform separates upload and asynchronous transcoding from read-heavy playback. A global CDN serves video segments; domain services handle identity, creators, search, recommendations, social interactions, telemetry, and playback. Specialized stores support raw/transcoded media, metadata, comments, search, features, and analytics.",
+            "nodes": nodes,
+            "edges": [{"source_id": src, "target_id": dst, "protocol": protocol, "label": label} for src, dst, protocol, label in pairs],
+            "requirements": {"expected_users": 1000000, "expected_qps": 20000, "availability_target": 99.99, "data_durability_required": True, "regions": 3},
             "assumptions": [
-                "Video playback streaming segments (HLS/DASH chunk files) are cached globally by Cloudflare CDN at 95%+ cache hit ratio.",
-                "Video uploads are stored directly in S3 object storage with multi-region replication.",
-                "Video transcoding workers consume background tasks asynchronously from RabbitMQ queues.",
-                "PostgreSQL manages user accounts, comments, channels, and video indexing.",
+                "Creators upload directly to a private raw bucket through a short-lived signed URL; upload service never proxies large media files.",
+                "Object commit emits VideoUploaded; moderation must approve the asset before an idempotent transcode job can run.",
+                "Transcoding, packaging, and thumbnail extraction are retryable workers; exhausted jobs go to a dead-letter topic.",
+                "Only published HLS/DASH manifests and segments are origin-fetchable by the CDN; raw originals remain private.",
+                "PostgreSQL is the authoritative catalog and lifecycle store; Redis, search, and OLAP are derived and rebuildable.",
+                "Services own bounded PostgreSQL schemas even when deployed on one cluster; event consumers never write another service's tables.",
+                "Playback is authorized before a signed manifest/license is issued; CDN requests deliver only published media.",
+                "Use an outbox or CDC for catalog events and monitor queue lag, transcode retries, playback errors, and CDN origin failures.",
             ],
-            "evidence_links": [
-                {
-                    "source_id": None,
-                    "source_title": "Video Streaming Architecture & CDN Caching Patterns",
-                    "collection": "case_studies",
-                    "section_path": "# Video Streaming Systems > ## Chunk-Based HLS Distribution",
-                    "snippet": "Large-scale video streaming architectures decouple video ingestion and transcoding pipelines from video delivery using object storage and global edge CDN caches.",
-                    "relevance_score": 0.95,
-                },
-            ],
+            "evidence_links": [],
             "alternatives_considered": [
-                {
-                    "component_slug": "rabbitmq",
-                    "considered_against": "kafka",
-                    "rationale": "RabbitMQ chosen for priority task queuing of video transcoding jobs and direct acknowledgment.",
-                },
+                {"component_slug": "apache-kafka", "considered_against": "rabbitmq", "rationale": "Kafka supports replay and multiple independent consumers for high-volume events; RabbitMQ can be simpler for task queues."},
+                {"component_slug": "elasticsearch", "considered_against": "PostgreSQL full-text search", "rationale": "A dedicated search index improves discovery and autocomplete while adding indexing lag and operational cost."},
+                {"component_slug": "apache-cassandra", "considered_against": "PostgreSQL comment tables", "rationale": "Wide-column storage can scale append-heavy comment timelines; relational storage is simpler at lower volume."},
             ],
         }
-
     def _build_dating_app_proposal(self) -> dict[str, Any]:
-        """Golden proposal for the dating-app example required by Phase 4."""
+        """Domain-oriented microservices proposal for a dating/social product."""
+        specs = [
+            ("client", "mobile-web-client", "Mobile App / Web App", "client", {"x": 50, "y": 300}, "User-facing clients load static assets and call authenticated APIs."),
+            ("cdn", "cloudflare-cdn", "CDN", "edge", {"x": 270, "y": 100}, "Caches static assets and profile media near users."),
+            ("gateway", "kong-api-gateway", "API Gateway / Load Balancer", "gateway", {"x": 270, "y": 430}, "Routes API calls and applies shared edge policies."),
+            ("auth", "jwt-auth-service", "Authentication", "security", {"x": 520, "y": 35}, "Verifies identities and issues access tokens."),
+            ("profile", "go-microservice", "Profile Service", "application", {"x": 520, "y": 160}, "Owns profiles, preferences, and profile lifecycle."),
+            ("discovery", "go-microservice", "Discovery Service", "application", {"x": 520, "y": 285}, "Finds candidate profiles using location and preferences."),
+            ("swipe", "go-microservice", "Swipe Service", "application", {"x": 520, "y": 410}, "Records likes and passes idempotently."),
+            ("chat", "go-microservice", "Chat Service", "application", {"x": 520, "y": 535}, "Authorizes conversations and persists messages."),
+            ("subscription", "go-microservice", "Subscription Service", "application", {"x": 520, "y": 660}, "Manages entitlements and subscription lifecycle."),
+            ("object_storage", "aws-s3", "Object Storage", "storage", {"x": 800, "y": 90}, "Stores profile photos and media outside the application database."),
+            ("geo_index", "elasticsearch", "Geo Index", "data", {"x": 800, "y": 210}, "Indexes geospatial candidate lookups."),
+            ("redis", "redis-cache", "Redis", "data", {"x": 800, "y": 330}, "Caches hot profiles, sessions, and candidate state."),
+            ("event_broker", "apache-kafka", "Event Broker", "async", {"x": 800, "y": 455}, "Delivers durable domain events to independent consumers."),
+            ("websocket", "websocket-gateway", "WebSocket Gateway", "gateway", {"x": 800, "y": 575}, "Maintains authenticated real-time client connections."),
+            ("matching", "go-microservice", "Matching Service", "application", {"x": 1080, "y": 300}, "Creates one match for each reciprocal like pair."),
+            ("analytics", "clickhouse-olap", "Analytics", "data", {"x": 1080, "y": 430}, "Consumes product events for reporting and experimentation."),
+            ("message_store", "apache-cassandra", "Message Store", "data", {"x": 1080, "y": 560}, "Stores conversation history for durable offline retrieval."),
+            ("postgres", "postgresql", "PostgreSQL", "data", {"x": 1360, "y": 150}, "Stores authoritative accounts, profiles, swipes, matches, and subscriptions."),
+            ("notification", "go-microservice", "Notification Service", "application", {"x": 1360, "y": 385}, "Formats and dispatches match and message notifications."),
+            ("push", "firebase-fcm", "FCM / APNs", "infra", {"x": 1360, "y": 565}, "Delivers push notifications to mobile devices."),
+        ]
+        nodes = [
+            {
+                "id": node_id, "slug": slug, "category": category, "layer": layer,
+                "label": label, "rationale": rationale, "position": position,
+                "replicas": 2 if layer in ("application", "gateway") else 1,
+                "protocols": ["HTTPS"], "limits": {},
+            }
+            for node_id, slug, label, layer, position, rationale in specs
+            for category in (["client"] if slug == "mobile-web-client" else ["service"] if layer == "application" else ["database"] if slug in ("postgresql", "apache-cassandra", "clickhouse-olap") else ["compute"])
+        ]
+        connections = [
+            ("client", "cdn", "HTTPS"), ("client", "gateway", "HTTPS"),
+            ("gateway", "auth", "HTTPS"), ("gateway", "profile", "HTTP"),
+            ("gateway", "discovery", "HTTP"), ("gateway", "swipe", "HTTP"),
+            ("gateway", "chat", "HTTP"), ("gateway", "subscription", "HTTP"),
+            ("auth", "postgres", "SQL"), ("profile", "object_storage", "S3 API"), ("profile", "postgres", "SQL"),
+            ("discovery", "geo_index", "HTTP"), ("discovery", "redis", "RESP"),
+            ("swipe", "postgres", "SQL"), ("swipe", "event_broker", "Kafka"),
+            ("chat", "websocket", "WebSocket"), ("chat", "message_store", "SQL"),
+            ("subscription", "postgres", "SQL"),
+            ("event_broker", "matching", "Kafka"), ("event_broker", "analytics", "Kafka"),
+            ("event_broker", "subscription", "Kafka"), ("matching", "postgres", "SQL"),
+            ("matching", "notification", "HTTP"), ("notification", "push", "HTTPS"),
+            ("websocket", "client", "WebSocket"), ("cdn", "object_storage", "HTTPS"),
+        ]
         return {
-            "title": "Tinder-Scale Real-Time Geospatial & Mutual Matching Architecture",
+            "title": "Dating App Microservices Architecture",
             "summary": (
-                "A distributed, low-latency architecture for high-concurrency swipe matching. "
-                "Traffic enters via Cloudflare CDN and Kong API Gateway, terminating TLS and routing "
-                "to FastAPI application servers. Active user locations and mutual swipe candidate sets "
-                "are indexed in an in-memory Redis cluster with Geospatial indexing and bitsets. "
-                "High-volume swipe events are buffered asynchronously through RabbitMQ for worker processing. "
-                "User profiles and match records are durably persisted across partitioned PostgreSQL instances."
+                "A domain-oriented dating platform with separate profile, discovery, swipe, chat, matching, "
+                "subscription, analytics, and notification services. Client traffic enters through the CDN "
+                "for static/media delivery and through the API gateway for application requests. Domain data "
+                "uses purpose-specific stores; the event broker decouples matching and analytics consumers."
             ),
-            "nodes": [
-                {
-                    "id": "edge_cdn",
-                    "slug": "cloudflare",
-                    "category": "cdn",
-                    "layer": "edge",
-                    "replicas": 3,
-                    "protocols": ["HTTPS"],
-                    "limits": {"max_throughput_qps": 100000},
-                },
-                {
-                    "id": "gw",
-                    "slug": "kong-gateway",
-                    "category": "gateway",
-                    "layer": "gateway",
-                    "replicas": 2,
-                    "protocols": ["HTTPS", "WSS", "HTTP"],
-                    "limits": {"max_throughput_qps": 50000},
-                },
-                {
-                    "id": "app_match",
-                    "slug": "fastapi",
-                    "category": "compute",
-                    "layer": "application",
-                    "replicas": 4,
-                    "protocols": ["HTTP", "TCP"],
-                    "limits": {"max_throughput_qps": 20000},
-                },
-                {
-                    "id": "cache_geo",
-                    "slug": "redis-cache",
-                    "category": "cache",
-                    "layer": "data",
-                    "replicas": 2,
-                    "protocols": ["RESP", "TCP"],
-                    "limits": {"max_throughput_qps": 100000},
-                },
-                {
-                    "id": "queue_swipes",
-                    "slug": "rabbitmq",
-                    "category": "queue",
-                    "layer": "async",
-                    "replicas": 2,
-                    "protocols": ["AMQP", "TCP"],
-                    "limits": {"max_throughput_qps": 30000},
-                },
-                {
-                    "id": "db_primary",
-                    "slug": "postgresql",
-                    "category": "database",
-                    "layer": "data",
-                    "replicas": 2,
-                    "protocols": ["SQL", "TCP"],
-                    "limits": {"max_throughput_qps": 15000},
-                },
-            ],
-            "edges": [
-                {
-                    "source_id": "edge_cdn",
-                    "target_id": "gw",
-                    "protocol": "HTTPS",
-                    "label": "Edge routing",
-                },
-                {
-                    "source_id": "gw",
-                    "target_id": "app_match",
-                    "protocol": "HTTP",
-                    "label": "Reverse proxy",
-                },
-                {
-                    "source_id": "app_match",
-                    "target_id": "cache_geo",
-                    "protocol": "RESP",
-                    "label": "Sub-ms Geo & Cache query",
-                },
-                {
-                    "source_id": "app_match",
-                    "target_id": "queue_swipes",
-                    "protocol": "AMQP",
-                    "label": "Async swipe event buffer",
-                },
-                {
-                    "source_id": "app_match",
-                    "target_id": "db_primary",
-                    "protocol": "SQL",
-                    "label": "Durable profile persistence",
-                },
-            ],
-            "requirements": {
-                "expected_users": 100000,
-                "expected_qps": 5000,
-                "availability_target": 99.95,
-                "data_durability_required": True,
-                "regions": 1,
-            },
+            "nodes": nodes,
+            "edges": [{"source_id": src, "target_id": dst, "protocol": protocol} for src, dst, protocol in connections],
+            "requirements": {"expected_users": 100000, "expected_qps": 5000, "availability_target": 99.95, "data_durability_required": True, "regions": 1},
             "assumptions": [
-                "Peak swipe activity is 5,000 QPS with 80% read (profile discovery) to 20% write (swipes).",
-                "User proximity queries use Redis GeoRadius or H3 hexagonal cell indexing for sub-5ms responses.",
-                "Mutual match detection uses Redis Sets/Bitsets (intersection check) before queuing notification tasks.",
+                "Services are separate deployable boundaries; a team may initially host them in one deployment while preserving independent ownership.",
+                "Swipe and match writes use idempotency and a transactional outbox before event publication.",
+                "Redis and the geo index are derived lookup stores; PostgreSQL remains the authority for durable user and match records.",
+                "Chat messages are persisted before delivery acknowledgement; offline notifications retry asynchronously.",
+                "A second region requires an explicit failover and data ownership policy; it is not automatically active-active.",
             ],
-            "evidence_links": [
-                {
-                    "source_id": None,
-                    "source_title": "Tinder System Architecture & Redis Matching Strategy",
-                    "collection": "case_studies",
-                    "section_path": "# Tinder Architecture > ## Mutual Match Algorithm",
-                    "snippet": "Tinder uses in-memory Redis clusters with geospatial indexing and Set intersections to evaluate reciprocal right-swipes in sub-millisecond latency.",
-                    "relevance_score": 0.94,
-                },
-                {
-                    "source_id": None,
-                    "source_title": "Caching Architecture Patterns",
-                    "collection": "patterns",
-                    "section_path": "# Cache-Aside & Write-Back > ## High Throughput Scaling",
-                    "snippet": "Under high read-to-write ratios exceeding 1,000 QPS, place an in-memory caching tier in front of relational databases to protect connection pools.",
-                    "relevance_score": 0.89,
-                },
-            ],
+            "evidence_links": [],
             "alternatives_considered": [
-                {
-                    "component_slug": "rabbitmq",
-                    "considered_against": "kafka",
-                    "rationale": "RabbitMQ chosen for flexible message routing and lightweight consumer acknowledgments without partition-rebalance overhead.",
-                },
-                {
-                    "component_slug": "redis-cache",
-                    "considered_against": "memcached",
-                    "rationale": "Redis selected because it natively supports geospatial indices (GEOADD, GEORADIUS) and Set operations required for instant mutual match detection.",
-                },
+                {"component_slug": "redis-cache", "considered_against": "PostGIS-backed discovery", "rationale": "Redis geo can reduce lookup latency at high read volume, while PostGIS keeps early deployments simpler and transactional."},
+                {"component_slug": "apache-kafka", "considered_against": "rabbitmq", "rationale": "Kafka supports replay and multiple consumers for domain events; RabbitMQ can be simpler for task queues and routed work."},
+                {"component_slug": "apache-cassandra", "considered_against": "PostgreSQL message tables", "rationale": "A separate message store can scale conversation history independently; PostgreSQL is simpler until message volume justifies another datastore."},
             ],
         }
-
     def _build_generic_proposal(self) -> dict[str, Any]:
         """Generic web app proposal."""
         return {
@@ -345,7 +265,7 @@ class MockLLMAdapter(BaseLLMAdapter):
             "nodes": [
                 {
                     "id": "gw",
-                    "slug": "kong-gateway",
+                    "slug": "kong-api-gateway",
                     "category": "gateway",
                     "layer": "gateway",
                     "replicas": 2,
@@ -354,7 +274,7 @@ class MockLLMAdapter(BaseLLMAdapter):
                 },
                 {
                     "id": "app",
-                    "slug": "fastapi",
+                    "slug": "fastapi-app-server",
                     "category": "compute",
                     "layer": "application",
                     "replicas": 2,

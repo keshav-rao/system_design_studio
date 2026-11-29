@@ -1,0 +1,54 @@
+{
+  "evaluation_timestamp": "2026-11-29T16:37:15+00:00",
+  "evaluation_name": "Latest Architecture Output & Results-to-Canvas Handoff",
+  "system_name": "System Design Studio",
+  "score_pct": 100.0,
+  "grade": "A+",
+  "status": "PASS",
+  "passed_checks": 8,
+  "total_checks": 8,
+  "components": 27,
+  "connections": 41,
+  "checks": [
+    {
+      "id": "all_reference_components",
+      "status": "PASS",
+      "details": "27 components; 0 required labels missing"
+    },
+    {
+      "id": "catalog_slugs_are_valid",
+      "status": "PASS",
+      "details": "All nodes use seeded catalog slugs"
+    },
+    {
+      "id": "connections_reference_existing_nodes",
+      "status": "PASS",
+      "details": "41 connections"
+    },
+    {
+      "id": "key_media_and_delivery_flows",
+      "status": "PASS",
+      "details": "All required flows present"
+    },
+    {
+      "id": "nodes_have_distinct_layout_positions",
+      "status": "PASS",
+      "details": "27 distinct positions for 27 nodes"
+    },
+    {
+      "id": "high_scale_requirements",
+      "status": "PASS",
+      "details": "1,000,000 users; 3 regions"
+    },
+    {
+      "id": "results_passes_latest_design_to_canvas",
+      "status": "PASS",
+      "details": "Results callback receives the current design version"
+    },
+    {
+      "id": "canvas_rebuilds_nodes_and_edges",
+      "status": "PASS",
+      "details": "Canvas mapping is invoked before navigation"
+    }
+  ]
+}

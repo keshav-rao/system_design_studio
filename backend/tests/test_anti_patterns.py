@@ -241,9 +241,9 @@ class TestAntiPatternRules:
         assert issues[0].rule_id == "read-write-split"
         assert "has only 1 replica" in issues[0].message
 
-    def test_validator_service_executes_all_sixteen_rules(self) -> None:
+    def test_validator_service_executes_all_seventeen_rules(self) -> None:
         service = ValidatorService()
-        assert len(service.rule_ids) == 16
+        assert len(service.rule_ids) == 17
         assert "no-overengineering" in service.rule_ids
         assert "no-sync-chain" in service.rule_ids
         assert "no-dual-writes" in service.rule_ids

@@ -1,5 +1,35 @@
 # Progress Tracker
 
+## Video architecture review fixes — 2026-11-29
+- Rebuilt the offline video-platform proposal around signed client uploads, private originals, moderation approval, asynchronous transcode/packaging, published renditions, and authorized CDN delivery.
+- Consolidated primary records on PostgreSQL with bounded service-owned schemas and called out Redis/search/OLAP as derived projections; labeled every relationship with its request, event, or payload.
+- Added DRM/entitlement, moderation, manifest and thumbnail generation, rate limiting, dead-letter handling, and observability to the proposal.
+- Added `video-streaming-flow` deterministic validation and regression coverage for the complete flow, private raw storage, meaningful labels, and storage ownership.
+- Corrected catalog categories and regional replica counts; eliminated false positives for CDN/client delivery paths and read-through cache access. The generated reference design now validates with zero issues.
+- Added Business view, Technical HLD, and Operation flows to architecture results, all based on the same versioned design; connection register exposes payloads and protocols.
+- Verification: targeted video tests pass; frontend build and Ruff pass. Validator HTTP endpoint tests were not included in the final focused run.
+
+## SystemSketcher UI cleanup — 2026-11-29
+- Removed obsolete frontend app entry and old Studio/catalog/whiteboard UI source directories (`App.tsx`, `components/`, `store/`, `utils/`) plus the old SystemSketcher analysis data file.
+- Removed unused UI dependencies: Zustand, ELK, clsx, and tailwind-merge.
+- Kept the active sketch editor, shared backend API/client types, and architecture template data.
+- Verification: `npm run build` passes; `rg` found no imports/references to removed modules or dependencies.
+
+## Current architecture SVG — 2026-11-29
+- Created `docs/current-system-architecture.svg` as a standalone, source-traced flowchart covering UI navigation, API routing/proxies, planner stages, persistence, and supporting services.
+- Documented implemented behavior and boundaries: localStorage canvas state, current API calls, unused backend route groups, catalog size, refinement path, and sketch-image limitation.
+- Verification: SVG parsed successfully as XML.
+
+## Architecture alignment pass — 2026-11-29 (verification not run)
+- Added Redis 7 to the local stack, readiness reporting, and fail-open TTL caching for knowledge search with index invalidation.
+- Replaced hard-coded planner component context with the database catalog and constrain model component slugs to catalog entries.
+- Persist reviewed NFRs before generation and keep those inputs authoritative; provide project ID and stable retrieved evidence IDs to IR generation.
+- Allocate design versions under a project-row lock and derive relational graph rows from canonical IR on persistence.
+- Run deterministic validation against the compiled IR and carry catalog operational limits into that representation.
+- Add functional requirements as reviewed planning inputs and expose generated domain entities in the design inspector; redesign merges the changed subgraph into a full IR version before validation.
+- Refreshed the dashboard flow and dependency status indicator; added a product/current-state/target architecture review.
+- Still open: dedicated specification schema, specialized agent stages, artifact dependency tracking, background jobs, authentication, and fuller design/export flows.
+
 ## Done
 - **Blueprint v2.0 — Phase 6 SDS-Bench 100 & Final Quality Verification**:
   - Authored dataset generator (`scripts/generate_sds_bench_100.py`) and generated `data/sds_bench_100.json` containing 100 reference system design scenarios across 10 diverse domains:
@@ -186,4 +216,29 @@
 - 8 of the initial validation rules in TECHNICAL_REQUIREMENTS are not implemented.
 - Missing endpoints: per-project interview, project validate, `PATCH /design`, streaming plan.
 - Frontend: hand-written API types, no TanStack Query, several components over ~200 lines, dark theme only.
+
+
+- Added adaptive discovery wizard and source-attributed architecture results, including architecture SVG, request flows, and deployment topology.
+- Verification: frontend TypeScript/Vite build succeeds; Python compileall succeeds. API HTTP smoke check could not access localhost socket in this environment.
+
+- Localhost smoke check passed for POST /api/v1/projects/discovery through port 5173. Health readiness: PostgreSQL healthy; Qdrant unavailable and local Redis client/service absent, so evidence retrieval/cache are not active in this environment.
+
+
+- Reproduced and fixed plan-generation 500; migrated local database, seeded standard catalog, corrected mock component IDs, and sanitized citations. Replay succeeded for the user's scale/SLA answers.
+
+
+- Changed dating-app architecture from monolithic app server to reference-style microservices diagram and regenerated saved design version 2.
+
+- Saved final target topology as dating-project design v3 with 20 components and 26 connections.
+
+
+- Added detailed architecture walkthrough and latest-design Details action accessible from the editor canvas.
+
+
+- Expanded YouTube fallback architecture to 27 enumerated components and regenerated local project version 2 (41 edges, 3 regions).
+
+- Results page refreshes its design from the API on open to show the latest saved version.
+
+
+- Results-to-canvas now transfers the same latest version's nodes, edges, positions, and title into the editable canvas.
 

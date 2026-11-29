@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.database import engine
+from app.core.redis import close_redis
 
 # Structured logging
 logging.basicConfig(
@@ -19,8 +21,12 @@ logger = logging.getLogger("system_design_studio")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting up %s (env=%s)...", settings.APP_NAME, settings.ENVIRONMENT)
-    yield
-    logger.info("Shutting down %s...", settings.APP_NAME)
+    try:
+        yield
+    finally:
+        await close_redis()
+        await engine.dispose()
+        logger.info("Shut down %s", settings.APP_NAME)
 
 
 app = FastAPI(

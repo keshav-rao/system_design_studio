@@ -54,6 +54,12 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  discover: (body: InterviewRequest) =>
+    request<InterviewResponse>('/projects/discovery', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   // Plan generation
   generatePlan: (projectId: string, body: PlanRequest) =>
     request<DesignVersionResponse>(`/projects/${projectId}/plan`, {

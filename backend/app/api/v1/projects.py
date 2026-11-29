@@ -1,5 +1,6 @@
 """REST API router for Projects, Requirements Interview, and Planner."""
 
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -30,6 +31,7 @@ from app.services.simulation.capacity_model import calculate_architecture_capaci
 from app.services.validator.validator_service import ValidatorService
 
 router = APIRouter(prefix="/projects", tags=["projects", "planner"])
+logger = logging.getLogger(__name__)
 
 
 def get_planner_service(
@@ -133,6 +135,18 @@ async def conduct_interview(
     return planner_service.interview(req)
 
 
+@router.post(
+    "/discovery",
+    response_model=InterviewResponse,
+    summary="Select the next relevant architecture discovery question",
+)
+async def conduct_discovery(
+    req: InterviewRequest,
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> InterviewResponse:
+    return planner_service.discover(req)
+
+
 # ---------------------------------------------------------------------------
 # Plan Generation & Design Versioning Endpoints
 # ---------------------------------------------------------------------------
@@ -155,9 +169,10 @@ async def generate_plan(
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except Exception as e:
+        logger.exception("Architecture planning failed for project %s", project_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Planning generation failed: {e}",
+            detail="Architecture planning failed. Review the service logs and retry.",
         ) from e
 
 
@@ -181,10 +196,11 @@ async def redesign(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
         ) from e
-    except Exception as e:
+    except Exception:
+        logger.exception("Architecture redesign failed for project %s", project_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Architecture redesign failed: {e}",
+            detail="Architecture redesign failed. Review the service logs and retry.",
         ) from e
     return version
 
@@ -240,10 +256,11 @@ async def patch_architecture(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
         ) from e
-    except Exception as e:
+    except Exception:
+        logger.exception("Architecture patch failed for project %s", project_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Architecture patch failed: {e}",
+            detail="Architecture patch failed. Review the service logs and retry.",
         ) from e
 
 

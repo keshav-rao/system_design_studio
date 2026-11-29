@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.redis import get_cached_json, invalidate_knowledge_cache, set_cached_json
 from app.models.source import EvalRun, Source
 from app.schemas.knowledge import (
     EvalRunResult,
@@ -76,6 +78,8 @@ class KnowledgeService:
                 chunk.sparse_indices = s_idx
                 chunk.sparse_values = s_val
             await self.vector_store.upsert_chunks(batch)
+        if chunks:
+            await invalidate_knowledge_cache()
         return len(chunks)
 
     async def ingest_document(
@@ -117,6 +121,30 @@ class KnowledgeService:
         return SourceResponse.model_validate(source)
 
     async def search(self, query: SearchQuery) -> SearchResponse:
+        cache_payload = {
+            "query": " ".join(query.query.split()).casefold(),
+            "limit": query.limit,
+            "rerank": query.use_reranker,
+            "min_score": query.min_score,
+            "filter": query.filter.model_dump(mode="json") if query.filter else None,
+            "embedding": f"{settings.EMBEDDING_PROVIDER}:{settings.EMBEDDING_MODEL}",
+            "reranker": (
+                f"{settings.RERANKER_PROVIDER}:{settings.RERANKER_MODEL}"
+                if query.use_reranker
+                else None
+            ),
+            "collection": settings.QDRANT_COLLECTION,
+        }
+        cache_digest = hashlib.sha256(
+            json.dumps(cache_payload, sort_keys=True).encode()
+        ).hexdigest()
+        cache_key = f"sds:knowledge:v1:{cache_digest}"
+        cached = await get_cached_json(cache_key)
+        if cached is not None:
+            response = SearchResponse.model_validate(cached)
+            response.query = query.query
+            return response
+
         # Generate query dense and sparse embeddings
         dense_vec, s_idx, s_val = await self.embedder.embed_query(query.query)
 
@@ -144,7 +172,7 @@ class KnowledgeService:
         if query.min_score > 0.0:
             final_results = [r for r in final_results if r.score >= query.min_score]
 
-        return SearchResponse(
+        response = SearchResponse(
             query=query.query,
             results=final_results,
             total=len(final_results),
@@ -152,6 +180,8 @@ class KnowledgeService:
                 "hybrid_rrf_reranked" if query.use_reranker else "hybrid_rrf"
             ),
         )
+        await set_cached_json(cache_key, response.model_dump(mode="json"))
+        return response
 
     async def list_sources(
         self, collection: str | None, db: AsyncSession

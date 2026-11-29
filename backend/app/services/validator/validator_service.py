@@ -36,6 +36,7 @@ from app.services.validator.rules import (
     read_write_split,
     throughput_bottleneck,
     valid_edge_refs,
+    video_streaming_flow,
 )
 
 # Ordered rule modules: structural checks first, semantic next, then anti-patterns.
@@ -56,6 +57,7 @@ _RULE_MODULES: list[ModuleType] = [
     no_sync_chain,
     no_dual_writes,
     read_write_split,
+    video_streaming_flow,
 ]
 
 

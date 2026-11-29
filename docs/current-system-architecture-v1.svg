@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1500" viewBox="0 0 1600 1500" role="img" aria-labelledby="title desc">
+  <title id="title">SystemSketcher current project architecture</title>
+  <desc id="desc">Current frontend routes and browser behavior, FastAPI endpoints, LangGraph planning pipeline, data stores, and the end-to-end AI generation flow.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6fd3b7"/></marker>
+    <marker id="gold-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ffc85c"/></marker>
+    <marker id="muted-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6f938a"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#00130f" flood-opacity=".42"/></filter>
+    <style>
+      text{font-family:Inter,Segoe UI,Arial,sans-serif;fill:#e9f5f0} .title{font-size:32px;font-weight:750;letter-spacing:-.7px}.subtitle{font-size:15px;fill:#adc8be}.section{font-size:15px;font-weight:750;letter-spacing:1.15px;fill:#80d5bd}.label{font-size:17px;font-weight:700}.body{font-size:14px;fill:#c5dbd3}.small{font-size:12px;fill:#a7c4b9}.tiny{font-size:11px;fill:#a7c4b9}.panel{fill:#0c2d26;stroke:#245b4e;stroke-width:1.6}.box{fill:#143b31;stroke:#55b99e;stroke-width:1.5}.box-blue{fill:#1b3444;stroke:#74a8d6;stroke-width:1.5}.box-ai{fill:#263124;stroke:#bea35b;stroke-width:1.6}.box-soft{fill:#122c27;stroke:#477e70;stroke-width:1.3}.flow{fill:#3c341e;stroke:#d4a942;stroke-width:1.6}.muted{fill:#152b27;stroke:#55756c;stroke-width:1.2;stroke-dasharray:6 5}.line{fill:none;stroke:#6fd3b7;stroke-width:2;marker-end:url(#arrow)}.line-muted{fill:none;stroke:#6f938a;stroke-width:1.5;marker-end:url(#muted-arrow)}.line-dash{fill:none;stroke:#668b80;stroke-width:1.5;stroke-dasharray:7 6;marker-end:url(#muted-arrow)}.line-gold{fill:none;stroke:#ffc85c;stroke-width:2.2;marker-end:url(#gold-arrow)}.pill{fill:#20483c;stroke:#39715e;stroke-width:1}.pill-text{font-size:11px;font-weight:700;fill:#a9e7d4;letter-spacing:.35px}
+    </style>
+  </defs>
+  <rect width="1600" height="1500" fill="#071b17"/>
+  <rect x="26" y="26" width="1548" height="1448" rx="22" fill="#0a241f" stroke="#26715e" stroke-width="2"/>
+  <text x="68" y="83" class="title">SystemSketcher — current project architecture</text>
+  <text x="69" y="111" class="subtitle">Observed from the active frontend and backend source code · Browser-first diagram editor with FastAPI-backed catalog, AI planning, and validation</text>
+  <rect x="1327" y="55" width="205" height="30" rx="15" class="pill"/><text x="1429" y="75" text-anchor="middle" class="pill-text">CODE-BASED VIEW · 2026</text>
+
+  <!-- FRONTEND AND NAVIGATION -->
+  <text x="70" y="155" class="section">1 · FRONTEND ENTRY + NAVIGATION</text>
+  <rect x="65" y="174" width="1470" height="290" rx="15" class="panel"/>
+  <rect x="91" y="221" width="190" height="112" rx="11" class="box" filter="url(#shadow)"/>
+  <text x="111" y="250" class="label">Browser entry</text><text x="111" y="275" class="body">index.html</text><text x="111" y="298" class="small">loads src/main.tsx</text><text x="111" y="317" class="small">React StrictMode</text>
+  <path d="M281 277 H326" class="line"/>
+  <rect x="331" y="211" width="306" height="132" rx="11" class="box" filter="url(#shadow)"/>
+  <text x="353" y="241" class="label">SketcherApp.tsx</text><text x="353" y="266" class="body">ReactFlowProvider + app state</text><text x="353" y="290" class="small">pushState / popstate route sync</text><text x="353" y="314" class="small">route selected from pathname</text>
+  <path d="M637 277 H686" class="line"/>
+  <rect x="691" y="195" width="363" height="164" rx="11" class="box" filter="url(#shadow)"/>
+  <text x="713" y="225" class="label">Current UI routes</text>
+  <rect x="711" y="242" width="99" height="29" rx="7" class="pill"/><text x="760" y="261" text-anchor="middle" class="pill-text">/  Home</text>
+  <rect x="820" y="242" width="112" height="29" rx="7" class="pill"/><text x="876" y="261" text-anchor="middle" class="pill-text">/library</text>
+  <rect x="942" y="242" width="91" height="29" rx="7" class="pill"/><text x="987" y="261" text-anchor="middle" class="pill-text">/canvas</text>
+  <text x="713" y="296" class="small">Home + library use local sample data.</text><text x="713" y="318" class="small">No community-library API is wired.</text><text x="713" y="340" class="small">Canvas is the editor workspace.</text>
+  <path d="M1054 277 H1101" class="line"/>
+  <rect x="1106" y="211" width="399" height="132" rx="11" class="box" filter="url(#shadow)"/>
+  <text x="1128" y="241" class="label">Canvas editor · @xyflow/react</text><text x="1128" y="266" class="body">Component drawer · nodes · edges · inspector</text><text x="1128" y="290" class="small">Catalog loads on mount · AI panel actions</text><text x="1128" y="314" class="small">JSON / PNG export runs in browser</text>
+  <rect x="91" y="373" width="685" height="64" rx="9" class="box-soft"/>
+  <text x="110" y="398" class="label" style="font-size:14px">Browser-owned diagram state</text><text x="110" y="420" class="small">Nodes + edges + name → localStorage key: system-sketcher-diagram · JSON import/export · PNG is generated locally</text>
+  <path d="M1303 343 C1303 388 1020 405 777 405" class="line-dash"/>
+  <rect x="804" y="373" width="701" height="64" rx="9" class="muted"/>
+  <text x="823" y="398" class="label" style="font-size:14px">Sketch upload limitation</text><text x="823" y="420" class="small">Selected image is not sent to a vision API; the typed description alone is passed into AI generation.</text>
+
+  <!-- NETWORK / API -->
+  <text x="70" y="507" class="section">2 · FRONTEND → API NAVIGATION</text>
+  <rect x="65" y="526" width="1470" height="218" rx="15" class="panel"/>
+  <rect x="91" y="572" width="288" height="126" rx="11" class="box-blue"/>
+  <text x="113" y="601" class="label">Browser API calls</text><text x="113" y="627" class="body">same-origin /api/v1/*</text><text x="113" y="651" class="small">Catalog · plan · score</text><text x="113" y="674" class="small">AI requires backend + configured provider</text>
+  <path d="M379 634 H435" class="line"/>
+  <rect x="440" y="572" width="300" height="126" rx="11" class="box-blue"/>
+  <text x="462" y="601" class="label">Local development</text><text x="462" y="627" class="body">Vite :5173</text><text x="462" y="651" class="small">proxy /api → localhost:8000</text><text x="462" y="674" class="small">Frontend dev server</text>
+  <path d="M740 634 H796" class="line"/>
+  <rect x="801" y="572" width="292" height="126" rx="11" class="box-blue"/>
+  <text x="823" y="601" class="label">FastAPI application</text><text x="823" y="627" class="body">Backend :8000</text><text x="823" y="651" class="small">/api/v1 router groups</text><text x="823" y="674" class="small">Pydantic request / response schemas</text>
+  <path d="M1093 634 H1148" class="line"/>
+  <rect x="1153" y="572" width="352" height="126" rx="11" class="box-blue"/>
+  <text x="1175" y="601" class="label">Production route</text><text x="1175" y="627" class="body">Nginx frontend :3000</text><text x="1175" y="651" class="small">Static SPA + /api/* → backend:8000</text><text x="1175" y="674" class="small">Compose network · app-network</text>
+  <text x="91" y="724" class="tiny">SPA navigation stays in SketcherApp; hard refresh paths fall through to index.html.</text>
+
+  <!-- API ROUTES -->
+  <text x="70" y="789" class="section">3 · FASTAPI ROUTERS + WHAT THE CURRENT UI USES</text>
+  <rect x="65" y="809" width="1470" height="236" rx="15" class="panel"/>
+  <rect x="92" y="855" width="430" height="151" rx="11" class="box"/>
+  <text x="114" y="885" class="label">Used by current frontend</text>
+  <text x="114" y="914" class="body">GET  /api/v1/catalog/components?limit=200</text><text x="114" y="937" class="small">Returns current DB catalog (41 active entries).</text>
+  <text x="114" y="964" class="body">POST /api/v1/projects → create project</text><text x="114" y="987" class="body">POST /api/v1/projects/{id}/plan → generate design</text>
+  <rect x="550" y="855" width="406" height="151" rx="11" class="box-ai"/>
+  <text x="572" y="885" class="label">Used by current frontend</text>
+  <text x="572" y="914" class="body">POST /api/v1/validator/validate</text><text x="572" y="937" class="small">Score action sends graph for rule checks;</text><text x="572" y="958" class="small">UI maps errors / warnings to a heuristic score.</text>
+  <text x="572" y="987" class="small">Knowledge search is called inside planning, not by UI.</text>
+  <rect x="984" y="855" width="521" height="151" rx="11" class="muted"/>
+  <text x="1006" y="885" class="label">Backend routes still present · not in current UI</text>
+  <text x="1006" y="914" class="small">/projects interview, redesign, designs, patch, capacity, cost</text><text x="1006" y="938" class="small">/catalog compatibility + component admin endpoints</text><text x="1006" y="962" class="small">/knowledge ingest, upload, search, sources, eval</text><text x="1006" y="986" class="small">/health + /api/v1/health/ready</text>
+
+  <!-- PLANNER PIPELINE -->
+  <text x="70" y="1091" class="section">4 · AI PLAN REQUEST — BACKEND WORKFLOW</text>
+  <rect x="65" y="1110" width="1470" height="220" rx="15" fill="#102b25" stroke="#4d8d75" stroke-width="1.5"/>
+  <text x="92" y="1141" class="small">Triggered after create-project → plan. LangGraph runs a shared-state workflow; schema failures retry up to the configured limit.</text>
+  <g filter="url(#shadow)">
+    <rect x="91" y="1173" width="166" height="106" rx="10" class="box"/><text x="108" y="1203" class="label" style="font-size:14px">1 · Evidence</text><text x="108" y="1228" class="small">KnowledgeService</text><text x="108" y="1251" class="small">Redis cache → Qdrant</text>
+    <rect x="282" y="1173" width="166" height="106" rx="10" class="box"/><text x="299" y="1203" class="label" style="font-size:14px">2 · Ground</text><text x="299" y="1228" class="small">DB component catalog</text><text x="299" y="1251" class="small">allowed slugs / limits</text>
+    <rect x="473" y="1173" width="166" height="106" rx="10" class="box-blue"/><text x="490" y="1203" class="label" style="font-size:14px">3 · Propose</text><text x="490" y="1228" class="small">Ollama default</text><text x="490" y="1251" class="small">vLLM / mock options</text>
+    <rect x="664" y="1173" width="166" height="106" rx="10" class="box-ai"/><text x="681" y="1203" class="label" style="font-size:14px">4 · Parse</text><text x="681" y="1228" class="small">Pydantic schema</text><text x="681" y="1251" class="small">reflect + retry</text>
+    <rect x="855" y="1173" width="166" height="106" rx="10" class="box"/><text x="872" y="1203" class="label" style="font-size:14px">5 · Compile</text><text x="872" y="1228" class="small">Canonical ArchitectureIR</text><text x="872" y="1251" class="small">+ ADR records</text>
+    <rect x="1046" y="1173" width="166" height="106" rx="10" class="box-ai"/><text x="1063" y="1203" class="label" style="font-size:14px">6 · Validate</text><text x="1063" y="1228" class="small">Deterministic rules</text><text x="1063" y="1251" class="small">on compiled design</text>
+    <rect x="1237" y="1173" width="266" height="106" rx="10" class="box-blue"/><text x="1254" y="1203" class="label" style="font-size:14px">7 · Persist + respond</text><text x="1254" y="1228" class="small">Postgres design version</text><text x="1254" y="1251" class="small">API response → canvas nodes / edges</text>
+  </g>
+  <path d="M257 1226 H278" class="line"/><path d="M448 1226 H469" class="line"/><path d="M639 1226 H660" class="line"/><path d="M830 1226 H851" class="line"/><path d="M1021 1226 H1042" class="line"/><path d="M1212 1226 H1233" class="line"/>
+
+  <!-- DATA AND INFRASTRUCTURE -->
+  <text x="70" y="1372" class="section">5 · DATA + INFRASTRUCTURE</text>
+  <rect x="65" y="1390" width="1470" height="1" fill="#245b4e"/>
+  <rect x="76" y="1405" width="344" height="45" rx="9" class="box-blue"/><text x="94" y="1425" class="label" style="font-size:13px">PostgreSQL</text><text x="199" y="1425" class="small">projects · specs · designs · catalog</text>
+  <rect x="438" y="1405" width="320" height="45" rx="9" class="box-blue"/><text x="456" y="1425" class="label" style="font-size:13px">Qdrant</text><text x="521" y="1425" class="small">RAG vector index</text>
+  <rect x="776" y="1405" width="311" height="45" rx="9" class="box-blue"/><text x="794" y="1425" class="label" style="font-size:13px">Redis 7</text><text x="858" y="1425" class="small">knowledge-search TTL cache</text>
+  <rect x="1105" y="1405" width="407" height="45" rx="9" class="box-ai"/><text x="1123" y="1425" class="label" style="font-size:13px">LLM service</text><text x="1217" y="1425" class="small">Ollama / vLLM · mock fallback</text>
+
+  <!-- FLOW NOTES -->
+  <rect x="65" y="1319" width="1470" height="42" rx="8" class="flow"/>
+  <text x="85" y="1345" class="body" style="font-weight:700;fill:#ffe5a4">IMPORTANT CURRENT BEHAVIOR</text>
+  <text x="334" y="1345" class="small" style="fill:#f3dfb2">Canvas edits autosave to browser localStorage; AI plans are separately saved as Postgres design versions. “Refine” currently creates a new project + calls /plan, not /redesign.</text>
+</svg>

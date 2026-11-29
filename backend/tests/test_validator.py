@@ -593,7 +593,7 @@ class TestValidatorService:
 
         assert result.valid is True
         assert result.errors == 0
-        assert len(result.rules_executed) == 16
+        assert len(result.rules_executed) == 17
         assert result.elapsed_ms < 1000  # must be fast
 
     def test_broken_design_has_errors(self) -> None:
@@ -634,6 +634,7 @@ class TestValidatorService:
             "no-sync-chain",
             "no-dual-writes",
             "read-write-split",
+            "video-streaming-flow",
         }
         assert set(svc.rule_ids) == expected_rules
 
@@ -661,7 +662,7 @@ class TestValidatorService:
         elapsed = time.perf_counter() - start
 
         assert elapsed < 1.0, f"Validation took {elapsed:.3f}s, must be < 1s"
-        assert len(result.rules_executed) == 16
+        assert len(result.rules_executed) == 17
 
 
 # =========================================================================
@@ -698,7 +699,7 @@ async def test_validate_endpoint(async_client: Any) -> None:
     assert "issues" in data
     assert "rules_executed" in data
     assert isinstance(data["rules_executed"], list)
-    assert len(data["rules_executed"]) == 16
+    assert len(data["rules_executed"]) == 17
 
 
 @pytest.mark.asyncio
@@ -708,7 +709,7 @@ async def test_list_rules_endpoint(async_client: Any) -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert "rules" in data
-    assert len(data["rules"]) == 16
+    assert len(data["rules"]) == 17
 
 
 @pytest.mark.asyncio

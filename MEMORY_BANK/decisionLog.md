@@ -1,12 +1,19 @@
 # Decision Log
 
+## Architecture Alignment Pass (2026-11-29)
+1. PostgreSQL remains authoritative for project and design state; Redis is used for expiring cache data and must be safe to lose.
+2. LLM component suggestions are constrained by the active PostgreSQL catalog; schema-valid output alone is not enough.
+3. Reviewed NFRs are persisted before generation and copied into the final IR so generation cannot silently redefine the user's constraints.
+4. A saved IR is the canonical graph; relational canvas rows are projections for query/display compatibility.
+5. The product goal is broader than this pass: functional requirements, domain entities, specialized LangGraph stages, artifact dependency tracking, durable jobs, and authentication remain open work.
+
 ## Initial Decisions (Phase 0)
 1. **RAG before fine-tuning**: Architecture rules and cloud pricing evolve rapidly; citations and evidence retrieval provide transparency, while fine-tuning is deferred until evaluation demonstrates specific behavioral shortcomings.
 2. **Structured Component Catalog**: Catalog serves as hard ground truth for allowed connections, interface matching, scaling limits, and tool alternatives (e.g., Redis vs AWS ElastiCache, Nginx vs ALB).
 3. **Deterministic Validator**: Architectures must pass programmatic checks; generative model output is never presented without deterministic validation.
 4. **Async SQLAlchemy + AsyncPG**: Non-blocking async database layer with Alembic async migrations for PostgreSQL.
 5. **FastAPI + Pydantic v2**: High performance, strict type safety, automatic OpenAPI docs generation.
-6. **Dual Health Probing**: Lightweight liveness probe (`/health`) and comprehensive readiness probe (`/api/v1/health/ready`) checking DB and Qdrant connectivity.
+6. **Liveness and Readiness Probes**: Lightweight liveness probe (`/health`) and readiness probe (`/api/v1/health/ready`) checking PostgreSQL, Qdrant, and Redis.
 
 ## Phase 3 Decisions (Deterministic Validator)
 1. **Isolated Pure-Function Rule Architecture**: Each architectural rule is isolated in its own file under `backend/app/services/validator/rules/`, implementing a clean signature `(design: DesignDocument) -> list[ValidationIssue]`. No database or network I/O is permitted inside rules, guaranteeing sub-millisecond execution and deterministic testability.

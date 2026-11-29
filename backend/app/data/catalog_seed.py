@@ -7,6 +7,19 @@ and layers, including limits, failure modes, cost units, and compatibility edges
 from typing import Any
 
 SEED_COMPONENTS: list[dict[str, Any]] = [
+    # --- Client applications ---
+    {
+        "slug": "mobile-web-client",
+        "name": "Mobile / Web Client",
+        "category": "client",
+        "layer": "client",
+        "description": "User-facing mobile and browser applications that call public APIs and load static assets.",
+        "protocols": ["HTTPS", "WebSocket"],
+        "limits": {"max_payload_size_mb": 20},
+        "failure_modes": [],
+        "cost_units": {"model": "client_application", "unit": "n/a"},
+        "alternatives": [],
+    },
     # --- CDN / Edge ---
     {
         "slug": "cloudflare-cdn",

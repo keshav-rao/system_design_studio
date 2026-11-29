@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.redis import redis_client
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -28,6 +29,7 @@ async def readiness_check(
     checks: dict[str, str] = {
         "database": "unknown",
         "qdrant": "unknown",
+        "redis": "unknown",
     }
 
     # Check Database
@@ -48,7 +50,17 @@ async def readiness_check(
     except Exception as exc:
         checks["qdrant"] = f"unreachable: {exc!s}"
 
-    overall_healthy = all(v == "healthy" for v in checks.values())
+    client = redis_client()
+    if client is None:
+        checks["redis"] = "optional: client package not installed"
+    else:
+        try:
+            await client.ping()
+            checks["redis"] = "healthy"
+        except Exception as exc:
+            checks["redis"] = f"optional cache unavailable: {exc!s}"
+
+    overall_healthy = checks["database"] == "healthy" and checks["qdrant"] == "healthy"
     return {
         "status": "ok" if overall_healthy else "degraded",
         "checks": checks,

@@ -28,7 +28,7 @@ flowchart LR
 		API --> UI["React + TypeScript canvas"]
 ```
 
-The relational database stores projects, designs, catalog data, and evaluation records. Qdrant stores the searchable knowledge chunks. Model, embedder, reranker, and vector-store choices are configured behind provider interfaces.
+PostgreSQL stores projects, reviewed requirements, catalog data, and append-only design versions. Each generated design carries the canonical Architecture IR used by canvas views and deterministic checks. Qdrant stores searchable knowledge chunks. Redis caches repeated retrievals with bounded TTLs and is invalidated when the knowledge index changes. Model, embedder, reranker, and vector-store choices are configured behind provider interfaces.
 
 ## Technology
 
@@ -36,11 +36,11 @@ The relational database stores projects, designs, catalog data, and evaluation r
 - RAG: LlamaIndex ingestion, BAAI/bge-m3 dense and sparse embeddings, Qdrant hybrid retrieval, BAAI/bge-reranker-v2-m3 reranking
 - Planning: LangGraph with a configurable Ollama/vLLM/mock LLM provider
 - Frontend: React, TypeScript, Vite, React Flow
-- Local services: Docker Compose, PostgreSQL 16, Qdrant
+- Local services: Docker Compose, PostgreSQL 16, Qdrant, Redis 7
 
 ## Quickstart
 
-Prerequisites: Docker Compose, Python 3.11+, and Node.js/npm. The compose stack starts PostgreSQL, Qdrant, the API, and the web UI.
+Prerequisites: Docker Compose, Python 3.11+, and Node.js/npm. The compose stack starts PostgreSQL, Qdrant, Redis, the API, and the web UI.
 
 1. Copy `.env.example` to `.env` at the repository root for Docker Compose interpolation. Change the development database password if the ports or credentials conflict with your machine.
 2. Start the services:
@@ -48,11 +48,12 @@ Prerequisites: Docker Compose, Python 3.11+, and Node.js/npm. The compose stack 
 ```bash
 docker compose up -d --build
 docker compose exec backend alembic upgrade head
+Invoke-RestMethod -Method Post http://localhost:8000/api/v1/catalog/seed
 ```
 
 3. Open the frontend at <http://localhost:3000>, API docs at <http://localhost:8000/docs>, and Qdrant dashboard at <http://localhost:6333/dashboard>.
 
-The API reads settings from process environment variables and `.env` in its working directory. For local backend development, copy the root `.env.example` to `backend/.env`. The Compose file passes selected settings into the API; root `.env` values are not automatically passed through unless referenced in `docker-compose.yml`. To override a provider in Compose, add an explicit `backend.environment` mapping (for example `EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hash}`). Its application defaults include PostgreSQL, Qdrant, Ollama at `http://localhost:11434`, and BGE-M3 embedding/reranking providers. To use a host-installed Ollama from Docker, explicitly pass `LLM_BASE_URL` with a reachable address such as `http://host.docker.internal:11434`; container `localhost` is not the host. GPU acceleration is recommended for full-corpus embedding and cross-encoder reranking. For lightweight offline development, set `EMBEDDING_PROVIDER=hash`, `RERANKER_PROVIDER=lexical`, and `LLM_PROVIDER=mock` in `backend/.env` or pass them explicitly to Compose.
+The API reads settings from process environment variables and `.env` in its working directory. For local backend development, copy the root `.env.example` to `backend/.env`. The Compose file passes selected settings into the API; root `.env` values are not automatically passed through unless referenced in `docker-compose.yml`. To override a provider in Compose, add an explicit `backend.environment` mapping (for example `EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hash}`). Its application defaults include PostgreSQL, Qdrant, Redis, Ollama at `http://localhost:11434`, and BGE-M3 embedding/reranking providers. To use a host-installed Ollama from Docker, explicitly pass `LLM_BASE_URL` with a reachable address such as `http://host.docker.internal:11434`; container `localhost` is not the host. GPU acceleration is recommended for full-corpus embedding and cross-encoder reranking. For lightweight offline development, set `EMBEDDING_PROVIDER=hash`, `RERANKER_PROVIDER=lexical`, and `LLM_PROVIDER=mock` in `backend/.env` or pass them explicitly to Compose.
 
 ### Run the frontend separately
 
@@ -67,7 +68,7 @@ Vite listens on port 3000 and proxies `/api` requests to `http://localhost:8000`
 
 ### Run the backend locally
 
-Start PostgreSQL and Qdrant first (for example with `docker compose up -d postgres qdrant`), copy `.env.example` to `backend/.env`, then:
+Start PostgreSQL, Qdrant, and Redis first (for example with `docker compose up -d postgres qdrant redis`), copy `.env.example` to `backend/.env`, then:
 
 ```bash
 cd backend

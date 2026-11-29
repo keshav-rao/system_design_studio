@@ -46,6 +46,14 @@ def validate(design: DesignDocument) -> list[ValidationIssue]:
         proto = (edge.protocol or "").lower()
         # Default unlabeled edges between services to synchronous
         is_sync = proto in _SYNC_PROTOCOLS or not proto
+        source = node_map.get(edge.source_id)
+        target = node_map.get(edge.target_id)
+        # Client requests and edge content delivery are separate user-facing
+        # paths; chaining them into backend service latency creates false paths.
+        crosses_user_boundary = source and source.layer.lower() in {"client", "edge"}
+        reaches_user_boundary = target and target.layer.lower() in {"client", "edge"}
+        if crosses_user_boundary or reaches_user_boundary:
+            continue
         if is_sync and edge.source_id in node_map and edge.target_id in node_map:
             adj[edge.source_id].append(edge.target_id)
 

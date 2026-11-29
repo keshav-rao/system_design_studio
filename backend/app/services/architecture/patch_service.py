@@ -19,6 +19,7 @@ from app.schemas.architecture_ir import (
     ArchitectureLayer,
     CommunicationPattern,
     ComponentScaling,
+    ComponentResourceSpec,
     IRComponent,
     IRConnection,
     ProtocolType,
@@ -259,6 +260,12 @@ class PatchService:
                 else ArchitectureLayer.COMPUTE,
                 purpose=n.rationale or "System component",
                 scaling=ComponentScaling(current_replicas=n.replicas),
+                resources=ComponentResourceSpec(
+                    vcpu=float((n.limits or {}).get("vcpu") or 1.0),
+                    ram_gb=float((n.limits or {}).get("ram_gb") or 2.0),
+                    storage_gb=float((n.limits or {}).get("storage_gb") or 10.0),
+                ),
+                operational_limits=dict(n.limits or {}),
                 configuration=dict(n.config or {}),
                 evidence_ids=[
                     ev.evidence_key for ev in design.evidence if ev.node_id == n.id
@@ -269,12 +276,16 @@ class PatchService:
                 layout[n.node_key] = n.position
 
         connections: list[IRConnection] = []
-        for e in design.edges:
+        for edge_index, e in enumerate(design.edges):
+            try:
+                protocol = ProtocolType(e.protocol or ProtocolType.HTTP_REST.value)
+            except ValueError:
+                protocol = ProtocolType.HTTP_REST
             conn = IRConnection(
-                id=f"conn-{e.source_key}-to-{e.target_key}",
+                id=f"conn-{e.source_key}-to-{e.target_key}-{edge_index + 1}",
                 source_id=e.source_key,
                 target_id=e.target_key,
-                protocol=ProtocolType.HTTP_REST,
+                protocol=protocol,
                 payload_description=e.notes or "Data payload",
             )
             connections.append(conn)
@@ -315,6 +326,7 @@ class PatchService:
                         if conn.source_id == comp.id or conn.target_id == comp.id
                     ],
                     limits={
+                        **comp.operational_limits,
                         "vcpu": comp.resources.vcpu,
                         "ram_gb": comp.resources.ram_gb,
                         "storage_gb": comp.resources.storage_gb,

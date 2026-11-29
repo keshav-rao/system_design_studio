@@ -20,4 +20,5 @@
 - **State Management**: TanStack Query (server state), Zustand (canvas/interaction state)
 
 ### Infrastructure
-- Docker Compose for PostgreSQL, Qdrant, and Backend services.
+- Docker Compose for PostgreSQL, Qdrant, Redis, FastAPI, and frontend services.
+- Redis 7 via `redis.asyncio` for best-effort retrieval caching; Redis is not durable project storage.

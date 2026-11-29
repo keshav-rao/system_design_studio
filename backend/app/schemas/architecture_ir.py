@@ -29,10 +29,12 @@ class ArchitectureLayer(StrEnum):
     CLIENT = "client"
     EDGE = "edge"
     GATEWAY = "gateway"
+    APPLICATION = "application"
     COMPUTE = "compute"
     DATA = "data"
     ASYNC = "async"
     STORAGE = "storage"
+    INFRA = "infra"
     SECURITY = "security"
     OBSERVABILITY = "observability"
 
@@ -75,6 +77,33 @@ class BoundaryType(StrEnum):
     PUBLIC_SUBNET = "public_subnet"
     K8S_NAMESPACE = "k8s_namespace"
     SECURITY_ENCLAVE = "security_enclave"
+
+
+class RequirementPriority(StrEnum):
+    """Relative importance of a functional requirement."""
+
+    MUST = "must"
+    SHOULD = "should"
+    COULD = "could"
+
+
+class FunctionalRequirement(BaseModel):
+    """A user-visible capability the architecture must support."""
+
+    id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=2)
+    description: str = Field(..., min_length=3)
+    priority: RequirementPriority = RequirementPriority.MUST
+
+
+class DomainEntity(BaseModel):
+    """A domain concept and its key data relationships."""
+
+    id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=2)
+    description: str = Field(..., min_length=3)
+    attributes: list[str] = Field(default_factory=list)
+    relationships: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -158,6 +187,10 @@ class IRComponent(BaseModel):
 
     scaling: ComponentScaling = Field(default_factory=ComponentScaling)
     resources: ComponentResourceSpec = Field(default_factory=ComponentResourceSpec)
+    operational_limits: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Catalog-backed throughput, latency, and capacity limits",
+    )
     configuration: dict[str, Any] = Field(
         default_factory=dict, description="Component-specific configuration parameters"
     )
@@ -288,6 +321,12 @@ class ArchitectureIR(BaseModel):
         default_factory=DesignRequirements,
         description="Non-functional requirements satisfied by this design",
     )
+    functional_requirements: list[FunctionalRequirement] = Field(
+        default_factory=list, description="Reviewed capabilities for this system"
+    )
+    domain_entities: list[DomainEntity] = Field(
+        default_factory=list, description="Core domain model inferred for this system"
+    )
     adrs: list[dict[str, Any]] = Field(
         default_factory=list,
         description="Synthesized Architecture Decision Records (ADRs)",
@@ -342,6 +381,7 @@ class ArchitectureIR(BaseModel):
                     if conn.source_id == comp.id or conn.target_id == comp.id
                 ],
                 limits={
+                    **comp.operational_limits,
                     "vcpu": comp.resources.vcpu,
                     "ram_gb": comp.resources.ram_gb,
                     "storage_gb": comp.resources.storage_gb,

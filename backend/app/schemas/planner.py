@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.architecture_ir import DomainEntity, FunctionalRequirement
 from app.schemas.validator import (
     DesignDocument,
     DesignEdge,
@@ -77,6 +78,8 @@ class ArchitectureProposal(BaseModel):
         default_factory=DesignRequirements,
         description="Non-functional requirements satisfied",
     )
+    functional_requirements: list[FunctionalRequirement] = Field(default_factory=list)
+    domain_entities: list[DomainEntity] = Field(default_factory=list)
     assumptions: list[str] = Field(
         default_factory=list,
         description="Assumptions made about traffic, data size, or operations",
@@ -122,6 +125,10 @@ class InterviewQuestion(BaseModel):
     )
     options: list[str] = Field(
         default_factory=list, description="Preset choices if multiple choice"
+    )
+    multiple: bool = Field(
+        default=False,
+        description="Whether the user may select more than one option",
     )
     default_value: Any | None = Field(
         default=None, description="Suggested or default answer"
@@ -198,8 +205,16 @@ class PlanRequest(BaseModel):
     requirements: DesignRequirements | None = Field(
         default=None, description="Explicit NFRs if already finalized"
     )
+    functional_requirements: list[FunctionalRequirement] = Field(
+        default_factory=list, description="Reviewed functional capabilities"
+    )
     interview_answers: list[InterviewAnswer] = Field(
         default_factory=list, description="Collected interview answers"
+    )
+    discovery_context: str | None = Field(
+        default=None,
+        max_length=12000,
+        description="Reviewed discovery notes and selected architectural approaches",
     )
 
 

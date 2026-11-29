@@ -9,6 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.project import Project
 from app.repositories import DesignRepository, ProjectRepository
+from app.schemas.architecture_ir import (
+    ArchitectureIR,
+    ArchitectureLayer,
+    ComponentResourceSpec,
+    ComponentScaling,
+    IRComponent,
+    IRConnection,
+    ProtocolType,
+)
 from app.schemas.planner import (
     DesignSnapshot,
     DesignVersionResponse,
@@ -20,11 +29,11 @@ from app.schemas.planner import (
     RedesignRequest,
 )
 from app.schemas.validator import (
-    DesignDocument,
     DesignEdge,
     DesignNode,
     DesignRequirements,
 )
+from app.data.catalog_seed import SEED_COMPONENTS
 from app.services.catalog.catalog_service import CatalogService
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.graph import ArchitecturePlannerGraph
@@ -78,6 +87,33 @@ class PlannerService:
         """Retrieve project by ID."""
         return await ProjectRepository(db).get(project_id)
 
+    async def _catalog_context(self, db: AsyncSession) -> list[dict[str, Any]]:
+        """Use the active database catalog as the only permitted component set."""
+        if not self.catalog:
+            return []
+        components, total = await self.catalog.get_components(db, limit=500)
+        if total < len(SEED_COMPONENTS):
+            # A fresh local database may have migrations applied without the
+            # latest reference catalog. Seed idempotently; never clear user data.
+            await self.catalog.seed_catalog(db)
+            components, total = await self.catalog.get_components(db, limit=500)
+        if not components:
+            raise RuntimeError("The component catalog could not be initialized.")
+        return [
+            {
+                "slug": component.slug,
+                "name": component.name,
+                "category": component.category,
+                "layer": component.layer,
+                "description": component.description,
+                "protocols": component.protocols,
+                "limits": component.limits,
+                "failure_modes": component.failure_modes,
+                "alternatives": component.alternatives,
+            }
+            for component in components
+        ]
+
     # -----------------------------------------------------------------------
     # Requirements Interview
     # -----------------------------------------------------------------------
@@ -85,6 +121,10 @@ class PlannerService:
     def interview(self, req: InterviewRequest) -> InterviewResponse:
         """Run an interview iteration to capture and infer NFR requirements."""
         return self.interview_service.process_interview(req)
+
+    def discover(self, req: InterviewRequest) -> InterviewResponse:
+        """Run one step of the context-aware architecture discovery interview."""
+        return self.interview_service.process_discovery(req)
 
     # -----------------------------------------------------------------------
     # Plan Generation & Versioning via LangGraph
@@ -117,40 +157,63 @@ class PlannerService:
         elif not final_reqs:
             assumed_keys = set(DesignRequirements.model_fields)
 
-        await projects.set_status(project, "planning")
-        state = await self.graph.plan(
-            app_description=req.app_description,
-            requirements=final_reqs,
-        )
-
-        proposal_data: dict[str, Any] = state.get("proposal") or {}
-        if not proposal_data:
-            await projects.set_status(project, "interviewing")
-            raise RuntimeError(
-                f"Architecture generation failed: {state.get('error_message')}"
-            )
-
-        snapshot = DesignSnapshot.model_validate(
-            {
-                **proposal_data,
-                "title": proposal_data.get("title") or "",
-                "validation_issues": state.get("validation_issues", []),
-                "architecture_ir": state.get("architecture_ir"),
-                "adrs": state.get("adrs"),
-            }
-        )
-        self._link_node_evidence(snapshot)
+        final_reqs = final_reqs or DesignRequirements()
+        project.description = req.app_description
+        # Persist the reviewed specification before any model call so every
+        # workflow stage starts from the same durable project state.
         await projects.upsert_requirements(
-            project_id, snapshot.requirements.model_dump(), assumed_keys
-        )
-        designs = DesignRepository(db)
-        latest = await designs.latest(project_id)
-        design = await designs.create(
             project_id,
-            snapshot,
-            parent_version=latest.version if latest else None,
-            creator="planner",
+            {
+                **final_reqs.model_dump(),
+                "functional_requirements": [
+                    item.model_dump(mode="json")
+                    for item in req.functional_requirements
+                ],
+                "discovery_context": req.discovery_context,
+            },
+            assumed_keys,
         )
+
+        catalog_context = await self._catalog_context(db)
+        await projects.set_status(project, "planning")
+        try:
+            state = await self.graph.plan(
+                app_description=req.app_description,
+                requirements=final_reqs,
+                planning_context=req.discovery_context or "",
+                project_id=project_id,
+                catalog_context=catalog_context,
+                functional_requirements=req.functional_requirements,
+            )
+            proposal_data: dict[str, Any] = state.get("proposal") or {}
+            if not proposal_data:
+                raise RuntimeError(
+                    f"Architecture generation failed: {state.get('error_message')}"
+                )
+
+            snapshot = DesignSnapshot.model_validate(
+                {
+                    **proposal_data,
+                    "title": proposal_data.get("title") or "",
+                    "validation_issues": state.get("validation_issues", []),
+                    "architecture_ir": state.get("architecture_ir"),
+                    "adrs": state.get("adrs"),
+                }
+            )
+            self._link_node_evidence(snapshot)
+            designs = DesignRepository(db)
+            latest = await designs.latest(project_id)
+            design = await designs.create(
+                project_id,
+                snapshot,
+                parent_version=latest.version if latest else None,
+                creator="planner",
+            )
+        except Exception:
+            await db.rollback()
+            await projects.set_status(project, "interviewing")
+            raise
+
         await projects.set_status(project, "designed")
         return DesignRepository.to_response(design)
 
@@ -169,6 +232,14 @@ class PlannerService:
         previous_edges = [e.model_dump() for e in previous.edges]
 
         old_requirements = previous.requirements
+        previous_ir = (
+            ArchitectureIR.model_validate(previous.architecture_ir)
+            if previous.architecture_ir
+            else None
+        )
+        functional_requirements = (
+            previous_ir.functional_requirements if previous_ir else []
+        )
         old_requirement_values = old_requirements.model_dump()
         new_requirements = req.requirements or old_requirements
         changed_requirements = {
@@ -221,6 +292,9 @@ class PlannerService:
             ),
             requirements=new_requirements,
             planning_context=context,
+            project_id=project_id,
+            catalog_context=await self._catalog_context(db),
+            functional_requirements=functional_requirements,
         )
         proposal_data: dict[str, Any] = state.get("proposal") or {}
         if not proposal_data:
@@ -274,15 +348,27 @@ class PlannerService:
             and (edge["source_id"] in seeds or edge["target_id"] in seeds)
         ]
         merged_edges = self._unique_edges(retained_edges + new_edges)
-        validation = self.validator.validate(
-            DesignDocument(
-                nodes=merged_nodes,
-                edges=merged_edges,
-                requirements=new_requirements,
-            )
-        )
-
         next_version = previous_design.version + 1
+        proposed_ir = (
+            ArchitectureIR.model_validate(state["architecture_ir"])
+            if state.get("architecture_ir")
+            else None
+        )
+        merged_ir = self._merge_redesign_ir(
+            project_id=project_id,
+            title=previous.title,
+            summary=(
+                f"{previous.summary}\n\nRedesign v{next_version}: "
+                f"{proposal_data.get('summary', previous.summary)}"
+            ),
+            requirements=new_requirements,
+            nodes=[DesignNode.model_validate(node) for node in merged_nodes],
+            edges=[DesignEdge.model_validate(edge) for edge in merged_edges],
+            previous_ir=previous_ir,
+            proposed_ir=proposed_ir,
+            changed_ids=seeds,
+        )
+        validation = self.validator.validate(merged_ir.as_design_document())
         snapshot = DesignSnapshot(
             title=previous.title,
             summary=(
@@ -311,6 +397,8 @@ class PlannerService:
             ),
             open_questions=proposal_data.get("open_questions", previous.open_questions),
             validation_issues=validation.issues,
+            architecture_ir=merged_ir.model_dump(mode="json"),
+            adrs=merged_ir.adrs,
         )
         self._link_node_evidence(snapshot)
         await ProjectRepository(db).upsert_requirements(
@@ -323,6 +411,156 @@ class PlannerService:
             creator="planner",
         )
         return DesignRepository.to_response(design, sorted(seeds)), sorted(seeds)
+
+    @staticmethod
+    def _merge_redesign_ir(
+        *,
+        project_id: uuid.UUID,
+        title: str,
+        summary: str,
+        requirements: DesignRequirements,
+        nodes: list[DesignNode],
+        edges: list[DesignEdge],
+        previous_ir: ArchitectureIR | None,
+        proposed_ir: ArchitectureIR | None,
+        changed_ids: set[str],
+    ) -> ArchitectureIR:
+        """Merge changed nodes into a complete, versioned canonical IR."""
+        prior_components = {
+            component.id: component
+            for component in (previous_ir.components if previous_ir else [])
+        }
+        proposed_components = {
+            component.id: component
+            for component in (proposed_ir.components if proposed_ir else [])
+        }
+        merged_components: list[IRComponent] = []
+        layout: dict[str, dict[str, float]] = {}
+        for node in nodes:
+            if node.id in changed_ids:
+                component = proposed_components.get(node.id) or prior_components.get(
+                    node.id
+                )
+            else:
+                component = prior_components.get(node.id) or proposed_components.get(
+                    node.id
+                )
+            if component is None:
+                layer = (
+                    ArchitectureLayer(node.layer)
+                    if node.layer in ArchitectureLayer._value2member_map_
+                    else ArchitectureLayer.COMPUTE
+                )
+                limits = node.limits or {}
+                component = IRComponent(
+                    id=node.id,
+                    catalog_slug=node.slug,
+                    category=node.category,
+                    name=node.label or node.slug,
+                    layer=layer,
+                    purpose=node.rationale or "System component",
+                    scaling=ComponentScaling(current_replicas=node.replicas),
+                    resources=ComponentResourceSpec(
+                        vcpu=float(limits.get("vcpu") or 1.0),
+                        ram_gb=float(limits.get("ram_gb") or 2.0),
+                        storage_gb=float(limits.get("storage_gb") or 10.0),
+                    ),
+                    operational_limits=limits,
+                    configuration=node.config,
+                    evidence_ids=node.evidence_ids,
+                    assumptions=node.assumptions,
+                    alternatives_considered=node.alternatives,
+                )
+            else:
+                component = component.model_copy(deep=True)
+            component.evidence_ids = list(node.evidence_ids)
+            component.assumptions = list(node.assumptions)
+            merged_components.append(component)
+            if node.position:
+                layout[node.id] = node.position
+
+        prior_connections = previous_ir.connections if previous_ir else []
+        proposed_connections = proposed_ir.connections if proposed_ir else []
+        merged_connections: list[IRConnection] = []
+        for index, edge in enumerate(edges):
+            try:
+                protocol = ProtocolType(edge.protocol or ProtocolType.HTTP_REST.value)
+            except ValueError:
+                protocol = ProtocolType.HTTP_REST
+            existing = next(
+                (
+                    connection
+                    for connection in proposed_connections + prior_connections
+                    if connection.source_id == edge.source_id
+                    and connection.target_id == edge.target_id
+                ),
+                None,
+            )
+            if existing:
+                connection = existing.model_copy(deep=True)
+                connection.protocol = protocol
+                if edge.label:
+                    connection.payload_description = edge.label
+            else:
+                connection = IRConnection(
+                    id=f"conn-{edge.source_id}-to-{edge.target_id}-{index + 1}",
+                    source_id=edge.source_id,
+                    target_id=edge.target_id,
+                    protocol=protocol,
+                    payload_description=edge.label or "Data flow",
+                )
+            merged_connections.append(connection)
+
+        adrs_by_id: dict[str, dict[str, Any]] = {}
+        for record in [
+            *(previous_ir.adrs if previous_ir else []),
+            *(proposed_ir.adrs if proposed_ir else []),
+        ]:
+            adrs_by_id[str(record.get("id") or record)] = record
+
+        return ArchitectureIR(
+            schema_version=(
+                proposed_ir.schema_version
+                if proposed_ir
+                else previous_ir.schema_version
+                if previous_ir
+                else "2.0.0"
+            ),
+            project_id=project_id,
+            architecture_id=(
+                previous_ir.architecture_id if previous_ir else uuid.uuid4()
+            ),
+            version=(previous_ir.version + 1) if previous_ir else 1,
+            parent_version=previous_ir.version if previous_ir else None,
+            title=title,
+            summary=summary,
+            boundaries=(
+                previous_ir.boundaries
+                if previous_ir
+                else proposed_ir.boundaries
+                if proposed_ir
+                else []
+            ),
+            components=merged_components,
+            connections=merged_connections,
+            requirements=requirements,
+            functional_requirements=(
+                previous_ir.functional_requirements
+                if previous_ir
+                else proposed_ir.functional_requirements
+                if proposed_ir
+                else []
+            ),
+            domain_entities=(
+                proposed_ir.domain_entities
+                if proposed_ir and proposed_ir.domain_entities
+                else previous_ir.domain_entities
+                if previous_ir
+                else []
+            ),
+            adrs=list(adrs_by_id.values()),
+            layout_metadata=layout,
+        )
 
     @staticmethod
     def _nodes_affected_by_change(
@@ -383,7 +621,13 @@ class PlannerService:
     ) -> list[dict[str, Any]]:
         merged: dict[str, dict[str, Any]] = {}
         for record in existing + updated:
-            key = str(record.get("source_id") or record.get("component_slug") or record)
+            key = str(
+                record.get("id")
+                or record.get("chunk_id")
+                or record.get("source_id")
+                or record.get("component_slug")
+                or record
+            )
             merged[key] = record
         return list(merged.values())
 
@@ -411,6 +655,12 @@ class PlannerService:
                 for link in snapshot.evidence_links
                 if link.id and _mentions_any(link, terms)
             ]
+        if snapshot.architecture_ir:
+            evidence_by_node = {node.id: node.evidence_ids for node in snapshot.nodes}
+            for component in snapshot.architecture_ir.get("components", []):
+                component["evidence_ids"] = evidence_by_node.get(
+                    component.get("id"), []
+                )
 
     async def list_design_versions(
         self, project_id: uuid.UUID, db: AsyncSession

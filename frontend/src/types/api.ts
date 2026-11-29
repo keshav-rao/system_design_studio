@@ -8,6 +8,21 @@ export interface DesignRequirements {
   regions: number
 }
 
+export interface FunctionalRequirement {
+  id: string
+  title: string
+  description: string
+  priority: 'must' | 'should' | 'could'
+}
+
+export interface DomainEntity {
+  id: string
+  name: string
+  description: string
+  attributes: string[]
+  relationships: string[]
+}
+
 export interface DesignNode {
   id: string
   slug: string
@@ -76,6 +91,7 @@ export interface InterviewQuestion {
   question: string
   category: string
   options: string[]
+  multiple?: boolean
   default_value?: any
   explanation?: string | null
 }
@@ -115,7 +131,9 @@ export interface ProjectResponse {
 export interface PlanRequest {
   app_description: string
   requirements?: DesignRequirements | null
+  functional_requirements?: FunctionalRequirement[]
   interview_answers: InterviewAnswer[]
+  discovery_context?: string
 }
 
 export interface RedesignRequest {
@@ -154,6 +172,8 @@ export interface DesignVersionResponse {
   unaddressed_requirements?: string[]
   open_questions?: string[]
   validation_issues: ValidationIssue[]
+  architecture_ir?: ArchitectureIR | null
+  adrs?: ArchitectureDecisionRecord[] | null
   is_valid: boolean
   created_at: string
   affected_node_ids?: string[]
@@ -165,10 +185,12 @@ export type ArchitectureLayer =
   | 'client'
   | 'edge'
   | 'gateway'
+  | 'application'
   | 'compute'
   | 'data'
   | 'async'
   | 'storage'
+  | 'infra'
   | 'security'
   | 'observability'
 
@@ -229,6 +251,7 @@ export interface IRComponent {
   boundary_id?: string | null
   scaling: ComponentScaling
   resources: ComponentResourceSpec
+  operational_limits: Record<string, unknown>
   configuration: Record<string, any>
   requirement_ids: string[]
   decision_id?: string | null
@@ -271,6 +294,8 @@ export interface ArchitectureIR {
   components: IRComponent[]
   connections: IRConnection[]
   requirements: DesignRequirements
+  functional_requirements?: FunctionalRequirement[]
+  domain_entities?: DomainEntity[]
   layout_metadata: Record<string, { x: number; y: number }>
 }
 

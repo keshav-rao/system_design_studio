@@ -19,6 +19,8 @@ from app.schemas.architecture_ir import (
     ArchitectureIR,
     ArchitectureLayer,
     ComponentScaling,
+    ComponentResourceSpec,
+    FunctionalRequirement,
     IRComponent,
     IRConnection,
     ProtocolType,
@@ -40,6 +42,9 @@ class PlannerState(TypedDict, total=False):
 
     app_description: str
     planning_context: str
+    project_id: str
+    catalog_slugs: list[str]
+    functional_requirements: list[dict[str, Any]]
     requirements: dict[str, Any]
     retrieved_evidence: list[dict[str, Any]]
     catalog_context: list[str]
@@ -96,15 +101,15 @@ class ArchitecturePlannerGraph:
             "parse_and_validate",
             self._check_schema_decision,
             {
-                "valid": "run_deterministic_validator",
+                "valid": "compile_canonical_ir",
                 "retry": "reflect_and_retry",
                 "failed": END,
             },
         )
 
         workflow.add_edge("reflect_and_retry", "generate_proposal")
-        workflow.add_edge("run_deterministic_validator", "compile_canonical_ir")
-        workflow.add_edge("compile_canonical_ir", END)
+        workflow.add_edge("compile_canonical_ir", "run_deterministic_validator")
+        workflow.add_edge("run_deterministic_validator", END)
 
         return workflow.compile()
 
@@ -115,15 +120,22 @@ class ArchitecturePlannerGraph:
     async def _retrieve_evidence_node(self, state: PlannerState) -> dict[str, Any]:
         """Query Qdrant for relevant evidence chunks."""
         app_desc = state.get("app_description", "")
+        requirements = state.get("requirements", {})
         evidence_list: list[dict[str, Any]] = []
 
         if self.knowledge:
             try:
                 search_res = await self.knowledge.search(
-                    SearchQuery(query=app_desc, limit=4, use_reranker=True)
+                    SearchQuery(
+                        query=f"{app_desc}\nArchitecture requirements: {json.dumps(requirements)}",
+                        limit=4,
+                        use_reranker=True,
+                    )
                 )
                 for item in search_res.results:
                     link = EvidenceLink(
+                        id=item.chunk_id,
+                        chunk_id=item.chunk_id,
                         source_id=str(item.source_id) if item.source_id else None,
                         source_title=item.title,
                         collection=(
@@ -145,17 +157,7 @@ class ArchitecturePlannerGraph:
 
     async def _ground_catalog_node(self, state: PlannerState) -> dict[str, Any]:
         """Fetch catalog components to ground the prompt."""
-        catalog_summaries: list[str] = [
-            "cloudflare (cdn, edge): 100k QPS",
-            "kong-gateway (gateway, gateway): 50k QPS",
-            "fastapi (compute, application): 20k QPS",
-            "redis-cache (cache, data): 100k QPS, supports Geospatial indexing & Sets",
-            "postgresql (database, data): 15k QPS, ACID transactional store",
-            "rabbitmq (queue, async): 30k QPS AMQP message broker",
-            "kafka (streaming, async): 200k QPS distributed commit log",
-            "s3 (storage, data): 10k QPS object storage",
-        ]
-        return {"catalog_context": catalog_summaries}
+        return {"catalog_context": state.get("catalog_context", [])}
 
     async def _generate_proposal_node(self, state: PlannerState) -> dict[str, Any]:
         """Prompt DeepSeek-R1-Distill-Qwen-32B for ArchitectureProposal JSON."""
@@ -169,19 +171,26 @@ class ArchitecturePlannerGraph:
         system_prompt = (
             "You are a Principal Cloud Architect using System Design Studio. "
             "You MUST output ONLY a valid JSON object representing an "
-            "ArchitectureProposal. Do not include conversational preamble or "
-            "markdown codeblocks outside JSON."
+            "ArchitectureProposal. Use only catalog slugs provided. Cite only "
+            "the supplied evidence IDs in node evidence_ids; never invent IDs. "
+            "Include domain_entities for the main concepts and their relationships. "
+            "Do not include conversational preamble or markdown codeblocks."
         )
 
         prompt_lines = [
             f"Design an architecture for the following system: {app_desc}",
             f"Non-Functional Requirements: {json.dumps(reqs)}",
+            "Functional requirements: "
+            + json.dumps(state.get("functional_requirements", [])),
         ]
         if planning_context:
             prompt_lines.extend(["", planning_context])
         prompt_lines.append("Grounding Evidence from Knowledge Base:")
         for ev in evidence:
-            prompt_lines.append(f"- [{ev.get('source_title')}]: {ev.get('snippet')}")
+            prompt_lines.append(
+                f"- evidence_id={ev.get('id')} [{ev.get('source_title')}]: "
+                f"{ev.get('snippet')}"
+            )
 
         prompt_lines.append("\nAllowed Component Catalog Building Blocks:")
         for c in catalog:
@@ -207,7 +216,56 @@ class ArchitecturePlannerGraph:
 
         try:
             parsed_json = json.loads(raw_text)
+            parsed_json["functional_requirements"] = state.get(
+                "functional_requirements", []
+            )
             proposal = ArchitectureProposal.model_validate(parsed_json)
+            # Requirements are the reviewed project inputs. Generation may
+            # propose a design, but it cannot silently rewrite those inputs.
+            proposal.requirements = DesignRequirements.model_validate(
+                state.get("requirements", {})
+            )
+            proposal.functional_requirements = [
+                FunctionalRequirement.model_validate(item)
+                for item in state.get("functional_requirements", [])
+            ]
+            allowed_slugs = set(state.get("catalog_slugs", []))
+            unknown_slugs = {node.slug for node in proposal.nodes} - allowed_slugs
+            if allowed_slugs and unknown_slugs:
+                raise ValueError(
+                    "Unknown component catalog slugs: "
+                    + ", ".join(sorted(unknown_slugs))
+                )
+            catalog_by_slug = {
+                item["slug"]: item
+                for item in (
+                    json.loads(entry)
+                    for entry in state.get("catalog_context", [])
+                )
+            }
+            valid_evidence_ids = {
+                str(item.get("id"))
+                for item in state.get("retrieved_evidence", [])
+                if item.get("id")
+            }
+            for node in proposal.nodes:
+                catalog_entry = catalog_by_slug.get(node.slug)
+                if catalog_entry:
+                    node.category = catalog_entry["category"]
+                    node.layer = catalog_entry["layer"]
+                    node.protocols = list(catalog_entry.get("protocols") or [])
+                    node.limits = dict(catalog_entry.get("limits") or {})
+                # Retain citations only when they came from this run's
+                # retrieval results; canned/mock output must not invent sources.
+                node.evidence_ids = [
+                    evidence_id
+                    for evidence_id in (node.evidence_ids or [])
+                    if evidence_id in valid_evidence_ids
+                ]
+            proposal.evidence_links = [
+                EvidenceLink.model_validate(item)
+                for item in state.get("retrieved_evidence", [])
+            ]
             return {
                 "proposal": proposal.model_dump(),
                 "error_message": None,
@@ -244,12 +302,12 @@ class ArchitecturePlannerGraph:
 
     async def _run_validator_node(self, state: PlannerState) -> dict[str, Any]:
         """Execute deterministic validator rules over the proposal."""
-        prop_data = state.get("proposal")
-        if not prop_data:
+        ir_data = state.get("architecture_ir")
+        if not ir_data:
             return {"validation_issues": [], "is_valid": False}
 
-        proposal = ArchitectureProposal.model_validate(prop_data)
-        doc = proposal.as_design_document()
+        ir = ArchitectureIR.model_validate(ir_data)
+        doc = ir.as_design_document()
         val_result = self.validator.validate(doc)
 
         issues_data = [i.model_dump() for i in val_result.issues]
@@ -281,8 +339,14 @@ class ArchitecturePlannerGraph:
                 layer=ArchitectureLayer(layer_val),
                 purpose=node.rationale or "System component",
                 scaling=ComponentScaling(current_replicas=node.replicas),
+                resources=ComponentResourceSpec(
+                    vcpu=float(node.limits.get("vcpu", 1.0)),
+                    ram_gb=float(node.limits.get("ram_gb", 2.0)),
+                    storage_gb=float(node.limits.get("storage_gb", 10.0)),
+                ),
                 configuration=dict(node.config or {}),
-                requirement_ids=list(proposal.unaddressed_requirements or []),
+                operational_limits=dict(node.limits or {}),
+                requirement_ids=[],
                 evidence_ids=list(node.evidence_ids or []),
                 assumptions=list(node.assumptions or []),
                 alternatives_considered=list(node.alternatives or []),
@@ -293,23 +357,30 @@ class ArchitecturePlannerGraph:
 
         # Build IR connections from proposal.edges
         connections: list[IRConnection] = []
-        for edge in proposal.edges:
+        for edge_index, edge in enumerate(proposal.edges):
+            protocol_value = edge.protocol or ProtocolType.HTTP_REST.value
+            try:
+                protocol = ProtocolType(protocol_value)
+            except ValueError:
+                protocol = ProtocolType.HTTP_REST
             conn = IRConnection(
-                id=f"conn-{edge.source_id}-to-{edge.target_id}",
+                id=f"conn-{edge.source_id}-to-{edge.target_id}-{edge_index + 1}",
                 source_id=edge.source_id,
                 target_id=edge.target_id,
-                protocol=ProtocolType.HTTP_REST,
+                protocol=protocol,
                 payload_description=edge.label or "Data flow",
             )
             connections.append(conn)
 
         ir = ArchitectureIR(
-            project_id=uuid.uuid4(),
+            project_id=uuid.UUID(state.get("project_id", str(uuid.UUID(int=0)))),
             title=proposal.title,
             summary=proposal.summary,
             components=components,
             connections=connections,
             requirements=proposal.requirements,
+            functional_requirements=proposal.functional_requirements,
+            domain_entities=proposal.domain_entities,
             layout_metadata=layout,
         )
 
@@ -338,6 +409,9 @@ class ArchitecturePlannerGraph:
         requirements: DesignRequirements | None = None,
         max_retries: int = 2,
         planning_context: str | None = None,
+        project_id: uuid.UUID | None = None,
+        catalog_context: list[dict[str, Any]] | None = None,
+        functional_requirements: list[FunctionalRequirement] | None = None,
     ) -> PlannerState:
         """Run the full LangGraph planning pipeline."""
         reqs_dict = (
@@ -349,9 +423,17 @@ class ArchitecturePlannerGraph:
         initial_state: PlannerState = {
             "app_description": app_description,
             "planning_context": planning_context or "",
+            "project_id": str(project_id or uuid.UUID(int=0)),
+            "catalog_context": [
+                json.dumps(item, sort_keys=True) for item in (catalog_context or [])
+            ],
+            "catalog_slugs": [item["slug"] for item in (catalog_context or [])],
+            "functional_requirements": [
+                item.model_dump(mode="json")
+                for item in (functional_requirements or [])
+            ],
             "requirements": reqs_dict,
             "retrieved_evidence": [],
-            "catalog_context": [],
             "raw_llm_output": None,
             "proposal": None,
             "architecture_ir": None,

@@ -4,7 +4,7 @@
 
 System Design Studio produces architecture proposals grounded in a curated technical knowledge base and a structured component catalog. The system is designed to keep probabilistic generation behind explicit boundaries: provider interfaces make models replaceable, Pydantic schemas constrain planner output, and a deterministic validator checks proposals before they are presented.
 
-The current deployment is a single FastAPI service, PostgreSQL, Qdrant, and a React frontend. The repository has production-oriented pieces, including containerized services, Alembic migrations, provider abstractions, and tests, but operational readiness still depends on deployment-specific security, observability, capacity, backup, and evaluation work.
+The current deployment is a modular FastAPI service, PostgreSQL, Qdrant, Redis, and a React frontend. PostgreSQL owns project requirements and immutable design versions; the Architecture IR is the canonical representation of a generated design. Redis is an ephemeral retrieval cache and must never be treated as the source of truth. Operational readiness still depends on deployment-specific authentication, observability, capacity, backup, and evaluation work.
 
 ## Request and data flow
 
@@ -22,11 +22,13 @@ flowchart TD
       Client["React canvas"] --> API["FastAPI routers"]
       API --> Search["Knowledge service"]
       Search --> Index
+      Search <--> Cache[("Redis retrieval cache")]
       Search --> Reranker["Cross-encoder reranker"]
       Search --> Planner["LangGraph planner / LLM adapter"]
       Relational --> Planner
       Planner --> Schema["Pydantic response validation"]
-      Schema --> Validator["Deterministic design rules"]
+      Schema --> IR["Canonical Architecture IR"]
+      IR --> Validator["Deterministic design rules"]
       Validator --> API
       API --> Client
     end
@@ -130,7 +132,7 @@ Set service-level budgets per stage: API/database, retrieval, reranking, generat
 
 ## Persistence and deployment
 
-PostgreSQL stores transactional project/catalog/source/evaluation data and is migrated with Alembic. Qdrant stores dense/sparse knowledge vectors. Docker Compose provides the local development topology. Production deployment should additionally define managed secrets, restricted network paths, authentication/authorization, TLS, backups and restore tests, resource limits, health/readiness probes, structured metrics/traces, retention policies, and a documented index rebuild procedure.
+PostgreSQL stores transactional project/catalog/source/evaluation data and is migrated with Alembic. Each saved design version includes its project requirements and canonical Architecture IR; normalized canvas rows are projections for efficient access. Qdrant stores dense/sparse knowledge vectors. Redis caches knowledge search results for a short TTL; ingestion invalidates the retrieval namespace. Cache failures are fail-open, while readiness reports Redis health. Docker Compose provides the local development topology. Production deployment should additionally define managed secrets, restricted network paths, TLS, backups and restore tests, resource limits, health/readiness probes, structured metrics/traces, retention policies, and a documented index rebuild procedure.
 
 Use environment configuration rather than committing credentials. The example environment file contains development defaults; replace weak local credentials before exposing any service outside the development machine.
 

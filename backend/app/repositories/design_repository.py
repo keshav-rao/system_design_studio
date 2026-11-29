@@ -12,8 +12,10 @@ from app.models.project import (
     DesignEdgeRecord,
     DesignNodeRecord,
     NodeEvidence,
+    Project,
     ValidationIssueRecord,
 )
+from app.schemas.architecture_ir import ArchitectureIR
 from app.schemas.planner import (
     AlternativeConsidered,
     DesignSnapshot,
@@ -80,7 +82,65 @@ class DesignRepository:
         parent_version: int | None,
         creator: str,
     ) -> Design:
+        # Serialize version allocation per project so concurrent plans cannot
+        # select the same max(version) value.
+        await self.db.execute(
+            select(Project.id).where(Project.id == project_id).with_for_update()
+        )
         version = await self.next_version(project_id)
+        architecture_ir = snapshot.architecture_ir
+        if architecture_ir:
+            ir = ArchitectureIR.model_validate(architecture_ir)
+            ir.project_id = project_id
+            ir.version = version
+            ir.parent_version = parent_version
+            ir.title = snapshot.title
+            ir.summary = snapshot.summary
+            ir.requirements = snapshot.requirements
+            architecture_ir = ir.model_dump(mode="json")
+            snapshot.architecture_ir = architecture_ir
+            # Keep the normalized tables as projections of the canonical IR;
+            # never persist a canvas graph that disagrees with its source JSON.
+            snapshot.nodes = [
+                DesignNode(
+                    id=component.id,
+                    slug=component.catalog_slug,
+                    category=component.category,
+                    layer=component.layer.value,
+                    replicas=component.scaling.current_replicas,
+                    protocols=list(
+                        dict.fromkeys(
+                            connection.protocol.value
+                            for connection in ir.connections
+                            if connection.source_id == component.id
+                            or connection.target_id == component.id
+                        )
+                    ),
+                    limits={
+                        **component.operational_limits,
+                        "vcpu": component.resources.vcpu,
+                        "ram_gb": component.resources.ram_gb,
+                        "storage_gb": component.resources.storage_gb,
+                    },
+                    config=component.configuration,
+                    label=component.name,
+                    rationale=component.purpose,
+                    evidence_ids=component.evidence_ids,
+                    assumptions=component.assumptions,
+                    alternatives=component.alternatives_considered,
+                    position=ir.layout_metadata.get(component.id),
+                )
+                for component in ir.components
+            ]
+            snapshot.edges = [
+                DesignEdge(
+                    source_id=connection.source_id,
+                    target_id=connection.target_id,
+                    protocol=connection.protocol.value,
+                    label=connection.payload_description,
+                )
+                for connection in ir.connections
+            ]
         component_ids = await self._component_ids({n.slug for n in snapshot.nodes})
         design = Design(
             id=uuid.uuid4(),
@@ -98,7 +158,7 @@ class DesignRepository:
             open_questions=list(snapshot.open_questions),
             validation_status=validation_status(snapshot.validation_issues),
             creator=creator,
-            architecture_ir=snapshot.architecture_ir,
+            architecture_ir=architecture_ir,
         )
         self.db.add(design)
 
