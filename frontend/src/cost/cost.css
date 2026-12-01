@@ -1,0 +1,56 @@
+.cost-panel{font-size:13px;line-height:1.5;color:#dfe7ee}
+.cost-panel section{margin-top:26px}
+.cost-panel h3{margin:0 0 6px;font-size:15px;color:#f1f5f8}
+.cost-panel p.result-muted{margin:0 0 12px}
+.cost-panel a{color:#7cc4f5}
+.cost-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}
+.cost-controls label,.cost-questions label{display:grid;gap:5px;font-size:12px;color:#a9b8c4}
+.cost-panel select{min-height:34px;padding:6px 9px;border:1px solid #39414d;border-radius:6px;background:#1b2028;color:#f1f4f8;font-size:13px;max-width:100%}
+.cost-panel select option{background:#1b2028;color:#f1f4f8}
+.cost-state{font-size:12px;color:#a9b8c4;padding-bottom:8px}
+.cost-scenarios{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.cost-scenarios>div{display:grid;gap:2px;padding:14px 16px;border:1px solid #2b3a46;border-radius:8px;background:#101b24}
+.cost-scenarios>.is-main{border-color:#3987e5;background:#12253a}
+.cost-scenarios span,.cost-scenarios small{color:#a9b8c4;font-size:12px}
+.cost-scenarios strong{font-size:26px;line-height:1.2;color:#fff;font-weight:600}
+.cost-sub{margin:10px 0 0;color:#b9c6d0}
+.cost-warn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 0;padding:9px 12px;border:1px solid #7a6322;border-radius:6px;background:#241e0d;color:#f1dfa4}
+.cost-questions{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:12px}
+.cost-questions label{align-content:end}
+.cost-questions em{font-style:normal;font-size:11px;color:#f1dfa4}
+.cost-bars{display:grid;gap:8px;max-width:760px}
+.cost-bars>div{display:grid;grid-template-columns:120px 1fr 46px 100px;gap:10px;align-items:center}
+.cost-bars i{display:block;height:14px}
+.cost-bars u{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0}
+.cost-bars b{text-align:right;font-weight:600}
+.cost-bars small{color:#a9b8c4;font-size:12px}
+.cost-list{border:1px solid #2b3a46;border-radius:8px;overflow:hidden}
+.cost-row{border-bottom:1px solid #22303b}
+.cost-row:last-child{border-bottom:0}
+.cost-row.is-none,.cost-row>summary{display:flex;justify-content:space-between;gap:16px;padding:10px 14px}
+.cost-row>summary{cursor:pointer}
+.cost-row>summary:hover{background:#14212c}
+.cost-row span{display:grid;min-width:0}
+.cost-row small,.cost-panel td small{display:block;color:#9fb0bc;font-size:12px;overflow-wrap:anywhere}
+.cost-amount{text-align:right;white-space:nowrap;flex:none}
+.cost-row.is-none .cost-amount{color:#9fb0bc}
+.cost-amount.is-missing{color:#f1dfa4}
+.cost-why{padding:2px 14px 14px;background:#0d161e}
+.cost-why p{margin:8px 0}
+.cost-scroll{overflow-x:auto}
+.cost-panel table{width:100%;border-collapse:collapse;font-size:12.5px}
+.cost-panel th{text-align:left;color:#a9b8c4;font-weight:500;padding:7px 10px;border-bottom:1px solid #2b3a46;white-space:nowrap}
+.cost-panel td{padding:8px 10px;border-bottom:1px solid #1e2b35;vertical-align:top}
+.cost-savings{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.cost-savings article{padding:13px 15px;border:1px solid #2b3a46;border-radius:8px;background:#101b24}
+.cost-savings b,.cost-savings strong{display:block}
+.cost-savings strong{color:#8fd9b8;font-weight:600}
+.cost-savings p{margin:6px 0}
+.cost-savings small{color:#a9b8c4;font-size:12px}
+.cost-notes{margin:0;padding-left:18px;display:grid;gap:5px;align-content:start;color:#b9c6d0}
+.cost-notes small{display:block;color:#f1dfa4;font-size:12px}
+.connection-register.cost-more>summary{font-size:13px}
+.connection-register.cost-more>.cost-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;padding:4px 16px 16px}
+.cost-tag{position:absolute;right:4px;bottom:-9px;padding:1px 7px;border:1px solid #1d6b4c;border-radius:9px;background:#fff;color:#14543b;font:600 10px/15px Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.cost-tag.is-missing{border-color:#9a7a1c;color:#6f5610}
+@media(max-width:600px){.cost-bars>div{grid-template-columns:96px 1fr 40px}.cost-bars small{display:none}}

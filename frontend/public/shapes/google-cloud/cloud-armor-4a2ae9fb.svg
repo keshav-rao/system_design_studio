@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="164px" height="85px" viewBox="0 0 164 85"><defs><symbol id="mx-symbol-nef4n2" viewBox="-0.00036308926064521074 1.1920928955078125e-7 16.50043487548828 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-nef4n2 .mx-symbol-nef4n2-st0 { fill: var(--mx-r0); }
+#mx-symbol-nef4n2 .mx-symbol-nef4n2-st1 { fill: var(--mx-r1); }</style>
+	<path class="mx-symbol-nef4n2-st1" d="M10.42 12.07l1.04 1.05-5.45 5.48-1.04-1.05zm-.83-4.19l1.04 1.05-7.35 7.39-1.04-1.05zm-4.16-.85l1.04 1.05-4.88 4.9-1.04-1.05z"/>
+	<g class="mx-symbol-nef4n2-st0">
+		<path d="M8.25 1.61l6.78 3v4.55a9.71 9.71 0 0 1-6.78 9.32 9.7 9.7 0 0 1-6.78-9.31V4.63l6.78-3m0-1.63L0 3.68v5.49A11.17 11.17 0 0 0 8.1 20h.15.15a11.17 11.17 0 0 0 8.1-10.78V3.68z"/>
+		<circle cx="10.94" cy="12.62" r="1.42"/>
+		<circle cx="10.1" cy="8.45" r="1.42"/>
+		<circle cx="5.94" cy="7.6" r="1.42"/>
+	</g>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="140" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="140" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(102, 157, 246);--mx-r1: rgb(174, 203, 250)" href="#mx-symbol-nef4n2" xlink:href="#mx-symbol-nef4n2" x="23" y="21" width="26" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="71" y="34">Name</text><text x="71" y="48">Cloud Armor</text></g></g></g></g></g></g></g></svg>

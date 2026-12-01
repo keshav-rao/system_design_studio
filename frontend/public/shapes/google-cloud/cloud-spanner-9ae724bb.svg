@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="184px" height="85px" viewBox="0 0 184 85"><defs><symbol id="mx-symbol-1g331kt" viewBox="0 0 20 18.459999084472656" preserveAspectRatio="none" fill-rule="evenodd">
+	<style type="text/css">#mx-symbol-1g331kt .mx-symbol-1g331kt-st0 { fill: var(--mx-r0); }
+#mx-symbol-1g331kt .mx-symbol-1g331kt-st1 { fill: var(--mx-r1); }
+#mx-symbol-1g331kt .mx-symbol-1g331kt-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-1g331kt-st1" d="M8.66 5.63v4.36l-3.77 2.18 1.34 2.32L10 12.31l3.77 2.18 1.34-2.32-3.77-2.18V5.63z"/>
+	<path class="mx-symbol-1g331kt-st0" d="M10 5.63v5.12l-4.44 2.58.67 1.16L10 12.31l3.77 2.18 1.34-2.32-3.77-2.18V5.63z"/>
+	<path class="mx-symbol-1g331kt-st2" d="M6.62 4.95L10 6.78V3.67l-1.35-.62V0L6.62 1.22z"/>
+	<path class="mx-symbol-1g331kt-st1" d="M10 6.78l3.38-1.83V1.22L11.35 0v3.05L10 3.67zm6.14 7.53l-.08 1.39 2.7 1.53-2.18 1.2-3.24-1.87.11-3.83 3.27-2L20 12.61v2.49l-2.69-1.55zm-12.28 0l-1.17-.76L0 15.1v-2.49l3.23-1.87 3.27 2 .11 3.83-3.19 1.89-2.18-1.23 2.7-1.56z"/>
+	<path class="mx-symbol-1g331kt-st2" d="M16.72 10.75l-3.27 2.01 2.69 1.55 1.16-.76L20 15.1l-.05-2.49zM3.86 14.31l2.69-1.55-3.27-2.01-3.23 1.86L0 15.1l2.7-1.55z"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="160" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="160" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-1g331kt" xlink:href="#mx-symbol-1g331kt" x="21" y="22.5" width="30" height="27"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud Spanner</text></g></g></g></g></g></g></g></svg>

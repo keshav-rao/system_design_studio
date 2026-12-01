@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1480" viewBox="0 0 1800 1480" role="img" aria-labelledby="title desc">
-  <title id="title">SystemSketcher current system architecture — version 2</title>
+  <title id="title">System Design Studio current system architecture — version 2</title>
   <desc id="desc">End-to-end product and backend workflow: adaptive project discovery, FastAPI orchestration, evidence-grounded LangGraph architecture generation, persisted design versions, results, and editable canvas handoff.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#69d7b8"/></marker>
@@ -12,7 +12,7 @@
   </defs>
   <rect width="1800" height="1480" fill="#071b17"/>
   <rect x="24" y="24" width="1752" height="1432" rx="22" fill="#0a241f" stroke="#245b4e" stroke-width="2"/>
-  <text x="64" y="78" class="title">SystemSketcher · Current system architecture</text>
+  <text x="64" y="78" class="title">System Design Studio · Current system architecture</text>
   <text x="64" y="108" class="subtitle">Version 2 · adaptive discovery → evidence-grounded architecture plan → editable, versioned design</text>
   <rect x="1510" y="48" width="218" height="38" rx="19" class="pill"/><text x="1619" y="72" text-anchor="middle" class="pillText">V2 · PRODUCT + BACKEND FLOW</text>
 

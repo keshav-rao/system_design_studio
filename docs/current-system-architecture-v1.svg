@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1500" viewBox="0 0 1600 1500" role="img" aria-labelledby="title desc">
-  <title id="title">SystemSketcher current project architecture</title>
+  <title id="title">System Design Studio current project architecture</title>
   <desc id="desc">Current frontend routes and browser behavior, FastAPI endpoints, LangGraph planning pipeline, data stores, and the end-to-end AI generation flow.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6fd3b7"/></marker>
@@ -12,7 +12,7 @@
   </defs>
   <rect width="1600" height="1500" fill="#071b17"/>
   <rect x="26" y="26" width="1548" height="1448" rx="22" fill="#0a241f" stroke="#26715e" stroke-width="2"/>
-  <text x="68" y="83" class="title">SystemSketcher — current project architecture</text>
+  <text x="68" y="83" class="title">System Design Studio — current project architecture</text>
   <text x="69" y="111" class="subtitle">Observed from the active frontend and backend source code · Browser-first diagram editor with FastAPI-backed catalog, AI planning, and validation</text>
   <rect x="1327" y="55" width="205" height="30" rx="15" class="pill"/><text x="1429" y="75" text-anchor="middle" class="pill-text">CODE-BASED VIEW · 2026</text>
 
@@ -35,7 +35,7 @@
   <rect x="1106" y="211" width="399" height="132" rx="11" class="box" filter="url(#shadow)"/>
   <text x="1128" y="241" class="label">Canvas editor · @xyflow/react</text><text x="1128" y="266" class="body">Component drawer · nodes · edges · inspector</text><text x="1128" y="290" class="small">Catalog loads on mount · AI panel actions</text><text x="1128" y="314" class="small">JSON / PNG export runs in browser</text>
   <rect x="91" y="373" width="685" height="64" rx="9" class="box-soft"/>
-  <text x="110" y="398" class="label" style="font-size:14px">Browser-owned diagram state</text><text x="110" y="420" class="small">Nodes + edges + name → localStorage key: system-sketcher-diagram · JSON import/export · PNG is generated locally</text>
+  <text x="110" y="398" class="label" style="font-size:14px">Browser-owned diagram state</text><text x="110" y="420" class="small">Nodes + edges + name → localStorage key: system-design-studio-diagram · JSON import/export · PNG is generated locally</text>
   <path d="M1303 343 C1303 388 1020 405 777 405" class="line-dash"/>
   <rect x="804" y="373" width="701" height="64" rx="9" class="muted"/>
   <text x="823" y="398" class="label" style="font-size:14px">Sketch upload limitation</text><text x="823" y="420" class="small">Selected image is not sent to a vision API; the typed description alone is passed into AI generation.</text>

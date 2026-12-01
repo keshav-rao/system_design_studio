@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="214px" height="85px" viewBox="0 0 214 85"><defs><symbol id="mx-symbol-1nrsyx0" viewBox="0 -2.0605734508955106e-15 20 13.519999504089355" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-1nrsyx0 .mx-symbol-1nrsyx0-st0 { fill: var(--mx-r0); }
+#mx-symbol-1nrsyx0 .mx-symbol-1nrsyx0-st1 { fill: var(--mx-r1); }
+#mx-symbol-1nrsyx0 .mx-symbol-1nrsyx0-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-1nrsyx0-st0" d="M9.19 1.62h1.62v10.27H9.19z"/>
+	<path class="mx-symbol-1nrsyx0-st1" d="M0 5.95h2.7v1.62H0z"/>
+	<rect class="mx-symbol-1nrsyx0-st0" x="2.43" y="3.52" width="4.86" height="6.49" rx=".24"/>
+	<g class="mx-symbol-1nrsyx0-st1">
+		<path d="M9.19 1.62h1.62v10.27H9.19zm8.11 4.33H20v1.62h-2.7z"/>
+		<path d="M4.59 11.9v1.33a.29.29 0 0 0 .29.29h10.24a.29.29 0 0 0 .29-.29h0V11.9zM15.12 0H4.88a.29.29 0 0 0-.29.29h0v1.33h10.82V.29a.29.29 0 0 0-.29-.29z"/>
+	</g>
+	<rect class="mx-symbol-1nrsyx0-st0" x="12.7" y="3.52" width="4.86" height="6.49" rx=".24"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="190" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="190" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-1nrsyx0" xlink:href="#mx-symbol-1nrsyx0" x="21" y="25.5" width="30" height="21"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Partner Interconnect</text></g></g></g></g></g></g></g></svg>

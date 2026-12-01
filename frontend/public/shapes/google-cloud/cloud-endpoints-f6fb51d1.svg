@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="184px" height="85px" viewBox="0 0 184 85"><defs><symbol id="mx-symbol-16ya1h6" viewBox="0 0 19.950000762939453 12" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-16ya1h6 .mx-symbol-16ya1h6-st0 { fill: var(--mx-r0); }
+#mx-symbol-16ya1h6 .mx-symbol-16ya1h6-st1 { fill: var(--mx-r1); }</style>
+	<path class="mx-symbol-16ya1h6-st0" d="M6 6l1 2h6l1-2-1-2H7z" fill="#4285f4"/>
+	<path class="mx-symbol-16ya1h6-st1" d="M7.51 4H7L6 6h8l-1-2z" fill="#aecbfa"/>
+	<path class="mx-symbol-16ya1h6-st0" d="M16.97 6l1.5-2.25L16 0h-3z" fill="#4285f4"/>
+	<path class="mx-symbol-16ya1h6-st1" d="M16.97 6h0L13 12h3l3.95-6-1.48-2.25z" fill="#aecbfa"/>
+	<path class="mx-symbol-16ya1h6-st0" d="M2.98 6l-1.5 2.25L3.95 12h3z" fill="#4285f4"/>
+	<path class="mx-symbol-16ya1h6-st1" d="M2.98 6h0l3.97-6h-3L0 6l1.48 2.25z" fill="#aecbfa"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="160" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="160" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(174, 203, 250)" href="#mx-symbol-16ya1h6" xlink:href="#mx-symbol-16ya1h6" x="21" y="27" width="30" height="18"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud Endpoints</text></g></g></g></g></g></g></g></svg>

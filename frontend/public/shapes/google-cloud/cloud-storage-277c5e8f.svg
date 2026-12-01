@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="174px" height="85px" viewBox="0 0 174 85"><defs><symbol id="mx-symbol-rh39ix" viewBox="0 0 20 16" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-rh39ix .mx-symbol-rh39ix-st0 { fill: var(--mx-r0); }
+#mx-symbol-rh39ix .mx-symbol-rh39ix-st1 { fill: var(--mx-r1); }
+#mx-symbol-rh39ix .mx-symbol-rh39ix-st2 { fill: var(--mx-r2); }
+#mx-symbol-rh39ix .mx-symbol-rh39ix-st3 { fill: var(--mx-r3); }</style>
+	<path class="mx-symbol-rh39ix-st2" d="M0 0h20v7H0z"/>
+	<path class="mx-symbol-rh39ix-st1" d="M18 0h2v7h-2z"/>
+	<path class="mx-symbol-rh39ix-st0" d="M18 7l2-7h-2z"/>
+	<path class="mx-symbol-rh39ix-st1" d="M0 0h2v7H0z"/>
+	<g class="mx-symbol-rh39ix-st3">
+		<path d="M4 3h6v1H4z"/>
+		<rect x="13" y="2" width="3" height="3" rx="1.5"/>
+	</g>
+	<path class="mx-symbol-rh39ix-st2" d="M0 9h20v7H0z"/>
+	<path class="mx-symbol-rh39ix-st1" d="M18 9h2v7h-2z"/>
+	<path class="mx-symbol-rh39ix-st0" d="M18 16l2-7h-2z"/>
+	<path class="mx-symbol-rh39ix-st1" d="M0 9h2v7H0z"/>
+	<g class="mx-symbol-rh39ix-st3">
+		<path d="M4 12h6v1H4z"/>
+		<rect x="13" y="11" width="3" height="3" rx="1.5"/>
+	</g>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="150" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="150" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250);--mx-r3: rgb(255, 255, 255)" href="#mx-symbol-rh39ix" xlink:href="#mx-symbol-rh39ix" x="21" y="24" width="30" height="24"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud Storage</text></g></g></g></g></g></g></g></svg>

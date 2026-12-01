@@ -1,0 +1,82 @@
+{
+ "title": "Scalable Three-Tier Web Architecture",
+ "summary": "Three-tier architecture with Kong API Gateway, FastAPI compute, Redis cache, and PostgreSQL database.",
+ "nodes": [
+  {
+   "id": "gw",
+   "slug": "kong-api-gateway",
+   "category": "gateway",
+   "layer": "gateway",
+   "replicas": 2,
+   "protocols": [
+    "HTTPS",
+    "HTTP"
+   ],
+   "limits": {
+    "max_throughput_qps": 50000
+   }
+  },
+  {
+   "id": "app",
+   "slug": "fastapi-app-server",
+   "category": "compute",
+   "layer": "application",
+   "replicas": 2,
+   "protocols": [
+    "HTTP",
+    "TCP"
+   ],
+   "limits": {
+    "max_throughput_qps": 10000
+   }
+  },
+  {
+   "id": "cache",
+   "slug": "redis-cache",
+   "category": "cache",
+   "layer": "data",
+   "replicas": 2,
+   "protocols": [
+    "RESP",
+    "TCP"
+   ],
+   "limits": {
+    "max_throughput_qps": 50000
+   }
+  },
+  {
+   "id": "db",
+   "slug": "postgresql",
+   "category": "database",
+   "layer": "data",
+   "replicas": 2,
+   "protocols": [
+    "SQL",
+    "TCP"
+   ],
+   "limits": {
+    "max_throughput_qps": 10000
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source_id": "gw",
+   "target_id": "app",
+   "protocol": "HTTP",
+   "label": "Routing"
+  },
+  {
+   "source_id": "app",
+   "target_id": "cache",
+   "protocol": "RESP",
+   "label": "Cache query"
+  },
+  {
+   "source_id": "app",
+   "target_id": "db",
+   "protocol": "SQL",
+   "label": "Persistence"
+  }
+ ]
+}

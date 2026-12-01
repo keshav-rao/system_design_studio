@@ -8,6 +8,7 @@ from app.schemas.planner import (
     InterviewResponse,
 )
 from app.schemas.validator import DesignRequirements
+from app.services.planner import platform_service
 
 
 class InterviewService:
@@ -100,6 +101,8 @@ class InterviewService:
             str(value).casefold()
             for key, value in answers.items()
             if key != "core_capabilities"
+            # Vendor names must not be read as product features.
+            and key not in platform_service.QUESTION_IDS
         )
         context_with_answers = f"{context} {selected_text}"
 
@@ -274,6 +277,7 @@ class InterviewService:
                 ]
             )
 
+        questions.extend(platform_service.questions(answers))
         return questions
 
     def get_adaptive_questions(self, app_desc: str) -> list[InterviewQuestion]:

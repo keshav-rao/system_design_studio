@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="164px" height="85px" viewBox="0 0 164 85"><defs><symbol id="mx-symbol-w5w7ap" viewBox="0 0 20 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-w5w7ap .mx-symbol-w5w7ap-st0 { fill: var(--mx-r0); }
+#mx-symbol-w5w7ap .mx-symbol-w5w7ap-st1 { fill: var(--mx-r1); }
+#mx-symbol-w5w7ap .mx-symbol-w5w7ap-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-w5w7ap-st1" d="M13.13 5.63V3.21L10 0v2.41zm3.75 7.5L20 10h-2.5l-3.12 3.13zm-13.75 0L0 10h2.5l3.13 3.13zm10 1.25v2.41L10 20v-2.41z" fill-rule="evenodd"/>
+	<path class="mx-symbol-w5w7ap-st2" d="M6.88 5.63L10 2.41V0L6.88 3.21zM17.5 10H20l-3.12-3.12h-2.5zm-15 0H0l3.13-3.12h2.5zm4.38 4.38L10 17.59V20l-3.12-3.21zm0-7.5h6.25v6.25H6.88z" fill-rule="evenodd"/>
+	<path class="mx-symbol-w5w7ap-st1" d="M6.88 13.13l6.25-6.25v6.25z" fill-rule="evenodd"/>
+	<path class="mx-symbol-w5w7ap-st0" d="M10 10l3.13-3.12v6.25z" fill-rule="evenodd"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="140" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="140" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-w5w7ap" xlink:href="#mx-symbol-w5w7ap" x="21" y="21" width="30" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud CDN</text></g></g></g></g></g></g></g></svg>

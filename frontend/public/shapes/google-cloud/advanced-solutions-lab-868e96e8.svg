@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="234px" height="85px" viewBox="0 0 234 85"><defs><symbol id="mx-symbol-7phdlz" viewBox="0 0 16.979999542236328 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-7phdlz .mx-symbol-7phdlz-st0 { fill: var(--mx-r0); }
+#mx-symbol-7phdlz .mx-symbol-7phdlz-st1 { fill: var(--mx-r1); }
+#mx-symbol-7phdlz .mx-symbol-7phdlz-st2 { fill: var(--mx-r2); }</style>
+	<g class="mx-symbol-7phdlz-st0">
+		<path d="M8.49 10.29L.24 5.35 8.49.58l8.24 4.67zM1.76 5.36l6.72 4 6.72-4.11-6.71-3.78z"/>
+		<path d="M8.49 19.44L.21 13.89 8.49 9.3l8.15 4.64zm-6.8-5.5l6.8 4.56 6.7-4.5-6.7-3.82z"/>
+	</g>
+	<g class="mx-symbol-7phdlz-st1">
+		<path d="M.613 5.502l.675-.371 7.477 13.6-.675.371z"/>
+		<path d="M8.194 18.826l7.301-13.559.678.365-7.301 13.559zM.716 13.687L8.096.904l.667.385-7.38 12.783z"/>
+		<path d="M8.194 1.214l.669-.381 7.405 12.987-.669.381z"/>
+		<path d="M8.13.96h.77V18.9h-.77zM.55 5.43h.77v8.66H.55zm14.97-.09h.77V14h-.77z"/>
+	</g>
+	<g class="mx-symbol-7phdlz-st2">
+		<circle cx="8.52" cy="1.07" r="1.07"/>
+		<circle cx="15.91" cy="5.34" r="1.07"/>
+		<circle cx="1.07" cy="5.34" r="1.07"/>
+		<circle cx="8.52" cy="9.93" r="1.68"/>
+		<circle cx="15.91" cy="13.94" r="1.07"/>
+		<circle cx="1.07" cy="13.94" r="1.07"/>
+		<circle cx="8.52" cy="18.93" r="1.07"/>
+		<path d="M8.49 10.29L.24 5.35 8.49.58l8.24 4.67zM1.76 5.36l6.72 4 6.72-4.11-6.71-3.78z"/>
+		<path d="M8.49 19.44L.21 13.89 8.49 9.3l8.15 4.64zm-6.8-5.5l6.8 4.56 6.7-4.5-6.7-3.82z"/>
+		<path d="M.613 5.502l.675-.371 7.477 13.6-.675.371z"/>
+		<path d="M8.194 18.826l7.301-13.559.678.365-7.301 13.559zM.716 13.687L8.096.904l.667.385-7.38 12.783z"/>
+		<path d="M8.194 1.214l.669-.381 7.405 12.987-.669.381z"/>
+		<path d="M8.13.96h.77V18.9h-.77zM.55 5.43h.77v8.66H.55zm14.97-.09h.77V14h-.77z"/>
+	</g>
+	<g class="mx-symbol-7phdlz-st0">
+		<circle cx="8.52" cy="1.07" r="1.07"/>
+		<circle cx="15.91" cy="5.34" r="1.07"/>
+		<circle cx="1.07" cy="5.34" r="1.07"/>
+		<circle cx="8.52" cy="9.93" r="1.68"/>
+		<circle cx="15.91" cy="13.94" r="1.07"/>
+		<circle cx="1.07" cy="13.94" r="1.07"/>
+		<circle cx="8.52" cy="18.93" r="1.07"/>
+	</g>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="210" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="210" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(102, 157, 246);--mx-r1: rgb(66, 133, 244);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-7phdlz" xlink:href="#mx-symbol-7phdlz" x="23" y="21" width="26" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="71" y="34">Name</text><text x="71" y="48">Advanced Solutions Lab</text></g></g></g></g></g></g></g></svg>

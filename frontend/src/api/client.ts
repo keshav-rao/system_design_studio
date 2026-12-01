@@ -17,6 +17,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 // ── Projects ────────────────────────────────────────────────────────────────
 
 import type {
+  CanvasResponse,
+  CanvasSave,
+  CanvasSaved,
   ProjectCreate,
   ProjectResponse,
   InterviewRequest,
@@ -31,9 +34,13 @@ import type {
   ArchitectureCostReport,
   CloudProvider,
 } from '../types/api'
+import type { CostReport } from '../cost/model'
 import type { ComponentItem, ComponentListResponse } from '../types/catalog'
 
 export const api = {
+  // Infrastructure cost
+  estimateCost: (body: string) => request<CostReport>('/cost/estimate', { method: 'POST', body }),
+
   // Catalog
   getComponents: (limit = 150) =>
     request<ComponentListResponse>(`/catalog/components?limit=${limit}`),
@@ -46,6 +53,28 @@ export const api = {
     }),
 
   listProjects: () => request<ProjectResponse[]>('/projects'),
+
+  getProject: (id: string) => request<ProjectResponse>(`/projects/${id}`),
+
+  listAllProjects: async () => {
+    const all: ProjectResponse[] = []
+    for (let offset = 0; ; offset += 200) {
+      const page = await request<ProjectResponse[]>(`/projects?limit=200&offset=${offset}`)
+      all.push(...page)
+      if (page.length < 200) return all
+    }
+  },
+
+  deleteProject: (id: string) => request<{ deleted: string }>(`/projects/${id}`, { method: 'DELETE' }),
+
+  // Saved canvases
+  createCanvas: (body: CanvasSave) =>
+    request<CanvasSaved>('/projects/canvases', { method: 'POST', body: JSON.stringify(body) }),
+
+  saveCanvas: (projectId: string, body: CanvasSave) =>
+    request<CanvasSaved>(`/projects/${projectId}/canvas`, { method: 'PUT', body: JSON.stringify(body) }),
+
+  getCanvas: (projectId: string) => request<CanvasResponse>(`/projects/${projectId}/canvas`),
 
   // Interview
   interview: (body: InterviewRequest) =>

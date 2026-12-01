@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="194px" height="85px" viewBox="0 0 194 85"><defs><symbol id="mx-symbol-1dhtfjz" viewBox="0 0 20 19.989999771118164" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-1dhtfjz .mx-symbol-1dhtfjz-st0 { fill: var(--mx-r0); }
+#mx-symbol-1dhtfjz .mx-symbol-1dhtfjz-st1 { fill: var(--mx-r1); }
+#mx-symbol-1dhtfjz .mx-symbol-1dhtfjz-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-1dhtfjz-st1" d="M3 3.99L0 6.42v7.13l3 2.44z"/>
+	<path class="mx-symbol-1dhtfjz-st0" d="M3 3.99l-3 4 3-2zm-3 8l3 4v-2z"/>
+	<path class="mx-symbol-1dhtfjz-st2" d="M0 15.99l4 4 2-2-6-6zm.01-8L5.99 2l-2-2L0 3.99z"/>
+	<path class="mx-symbol-1dhtfjz-st1" d="M17 16l3-2.42V6.44L17 4z"/>
+	<path class="mx-symbol-1dhtfjz-st0" d="M17 16l3-4-3 2zm3-8l-3-4v2z"/>
+	<g class="mx-symbol-1dhtfjz-st2">
+		<path d="M20 4l-4-4-2 2 6 6zm-.01 8l-5.98 5.99 2 2L20 16z"/>
+		<circle cx="6" cy="9.99" r="1"/>
+		<circle cx="10" cy="9.99" r="1"/>
+		<circle cx="13.99" cy="9.99" r="1"/>
+	</g>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="170" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="170" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-1dhtfjz" xlink:href="#mx-symbol-1dhtfjz" x="21" y="24" width="30" height="24"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud Functions</text></g></g></g></g></g></g></g></svg>

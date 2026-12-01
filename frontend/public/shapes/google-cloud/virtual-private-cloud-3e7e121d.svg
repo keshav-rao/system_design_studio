@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="214px" height="85px" viewBox="0 0 214 85"><defs><symbol id="mx-symbol-1u7wxhh" viewBox="0 0 20 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-1u7wxhh .mx-symbol-1u7wxhh-st0 { fill: var(--mx-r0); }
+#mx-symbol-1u7wxhh .mx-symbol-1u7wxhh-st1 { fill: var(--mx-r1); }
+#mx-symbol-1u7wxhh .mx-symbol-1u7wxhh-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-1u7wxhh-st2" d="M14 0h6v6h-6z"/>
+	<path class="mx-symbol-1u7wxhh-st1" d="M17 0h3v6h-3z"/>
+	<path class="mx-symbol-1u7wxhh-st2" d="M14 14h6v6h-6z"/>
+	<path class="mx-symbol-1u7wxhh-st1" d="M17 14h3v6h-3z"/>
+	<path class="mx-symbol-1u7wxhh-st2" d="M0 0h6v6H0z"/>
+	<path class="mx-symbol-1u7wxhh-st1" d="M3 0h3v6H3z"/>
+	<path class="mx-symbol-1u7wxhh-st2" d="M0 14h6v6H0z"/>
+	<g class="mx-symbol-1u7wxhh-st1">
+		<path d="M3 14h3v6H3zM6 2h8v2H6z"/>
+		<path d="M6 16h8v2H6zM16 6h2v8h-2zM2 6h2v8H2z"/>
+	</g>
+	<path class="mx-symbol-1u7wxhh-st0" d="M2 6h2v2H2zm14 0h2v2h-2zM6 2h2v2H6zm0 14h2v2H6z"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="190" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="190" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-1u7wxhh" xlink:href="#mx-symbol-1u7wxhh" x="21" y="21" width="30" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Virtual Private Cloud</text></g></g></g></g></g></g></g></svg>

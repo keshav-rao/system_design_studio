@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="224px" height="85px" viewBox="0 0 224 85"><defs><symbol id="mx-symbol-l9r8kh" viewBox="0 0 20 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-l9r8kh .mx-symbol-l9r8kh-st0 { fill: var(--mx-r0); }
+#mx-symbol-l9r8kh .mx-symbol-l9r8kh-st1 { fill: var(--mx-r1); }
+#mx-symbol-l9r8kh .mx-symbol-l9r8kh-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-l9r8kh-st1" d="M16 10h2v4h-2zm-7 0h2v4H9zm-7 0h2v4H2z"/>
+	<path class="mx-symbol-l9r8kh-st0" d="M9 5h2v4H9z"/>
+	<path class="mx-symbol-l9r8kh-st1" d="M2 9h16v2H2z"/>
+	<path class="mx-symbol-l9r8kh-st2" d="M4 0h12v5H4z"/>
+	<path class="mx-symbol-l9r8kh-st1" d="M10 0h6v5h-6z"/>
+	<path class="mx-symbol-l9r8kh-st2" d="M14 14h6v6h-6zM0 14h6v6H0z"/>
+	<path class="mx-symbol-l9r8kh-st1" d="M3 14h3v6H3z"/>
+	<path class="mx-symbol-l9r8kh-st2" d="M7 14h6v6H7z"/>
+	<path class="mx-symbol-l9r8kh-st1" d="M10 14h3v6h-3zm7 0h3v6h-3z"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="200" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="200" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-l9r8kh" xlink:href="#mx-symbol-l9r8kh" x="21" y="21" width="30" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud Load Balancing</text></g></g></g></g></g></g></g></svg>

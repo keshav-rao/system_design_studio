@@ -88,7 +88,7 @@ def validate(design: DesignDocument) -> list[ValidationIssue]:
                 )
             )
 
-    catalog = _find(nodes, r"postgresql|main db|catalog database")
+    catalog = _find(nodes, r"postgresql|main.?db|catalog database|authoritative catalog")
     if not catalog or not re.search(
         r"authoritative|system of record", catalog.rationale or "", re.IGNORECASE
     ):
@@ -134,7 +134,7 @@ def validate(design: DesignDocument) -> list[ValidationIssue]:
 
     upload = _find(nodes, r"upload service")
     client = _find(nodes, r"mobile-web-client|mobile app|web app|viewer client")
-    broker = _find(nodes, r"event broker|kafka")
+    broker = _find(nodes, r"event broker|kafka|event stream")
     worker = _find(nodes, r"transcoding worker|transcoding service")
     packager = _find(nodes, r"packaging|manifest generator")
     published = _find(nodes, r"published object storage|transcoded object storage")

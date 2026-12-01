@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="144px" height="85px" viewBox="0 0 144 85"><defs><symbol id="mx-symbol-1v4ptxw" viewBox="0 0 14.519999504089355 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-1v4ptxw .mx-symbol-1v4ptxw-st0 { fill-rule: evenodd; }
+#mx-symbol-1v4ptxw .mx-symbol-1v4ptxw-st1 { fill: var(--mx-r0); }
+#mx-symbol-1v4ptxw .mx-symbol-1v4ptxw-st2 { fill: var(--mx-r1); }
+#mx-symbol-1v4ptxw .mx-symbol-1v4ptxw-st3 { fill: var(--mx-r2); }</style>
+	<g class="mx-symbol-1v4ptxw-st0">
+		<path class="mx-symbol-1v4ptxw-st1" d="M7.37 2.03l-1.72.96 1.52 1.5-.02 1.73 1.02.01.02-1.73 4.24 2.56-.01 1.07 1.77.03V6.11L9.05 3.04l-.27-.94z"/>
+		<path class="mx-symbol-1v4ptxw-st2" d="M7.36 2.03l-1.42.35-.29.61L.39 5.92.36 7.97 2.14 8l.02-1.07 4.31-2.45-.02 1.73.86.01.06-4.19z"/>
+		<g class="mx-symbol-1v4ptxw-st1">
+			<path d="M7.36 2.03L3.95 0 2.21.95l3.44 2.04 1.72-.96zm.71 11.76l-1.72-.02-.02 1.72.82 2.48 1.42-.12.29-.85 5.27-2.93.03-2.09-1.79-.02-.02 1.1-4.3 2.45z"/>
+			<path d="M7.15 17.97l-3.46 1.94h-.05l-1.66-.99 3.49-1.96 1.68 1.01z"/>
+		</g>
+		<path class="mx-symbol-1v4ptxw-st3" d="M10.88.09h-.05L7.37 2.03l1.68 1.01 3.49-1.96zM10.62 20h-.05l-3.42-2.03h0 0 0l1.72-.96 3.44 2.04z"/>
+		<path class="mx-symbol-1v4ptxw-st2" d="M.33 13.89v-2h1.76l-.01 1.04 4.25 2.56.02-1.72.86.01-.06 4.18-1.68-1z"/>
+	</g>
+	<circle class="mx-symbol-1v4ptxw-st2" cx="13.38" cy="10.04" r="1.14"/>
+	<circle class="mx-symbol-1v4ptxw-st2" cx="1.14" cy="9.88" r="1.14"/>
+	<circle class="mx-symbol-1v4ptxw-st2" cx="7.32" cy="7.99" r="1.14"/>
+	<circle class="mx-symbol-1v4ptxw-st2" cx="7.23" cy="12" r="1.14"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="120" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="120" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(102, 157, 246);--mx-r1: rgb(174, 203, 250);--mx-r2: rgb(66, 133, 244)" href="#mx-symbol-1v4ptxw" xlink:href="#mx-symbol-1v4ptxw" x="25" y="21" width="22" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="69" y="34">Name</text><text x="69" y="48">Dataflow</text></g></g></g></g></g></g></g></svg>

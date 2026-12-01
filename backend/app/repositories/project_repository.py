@@ -3,10 +3,10 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.project import Design, Project, Requirement, User
+from app.models.project import Design, Project, ProjectCanvas, Requirement, User
 
 DEFAULT_USER_EMAIL = "local@system-design-studio"
 
@@ -41,6 +41,18 @@ class ProjectRepository:
 
     async def get(self, project_id: uuid.UUID) -> Project | None:
         return await self.db.get(Project, project_id)
+
+    async def delete(self, project_id: uuid.UUID) -> bool:
+        """Remove a project and everything it owns. False if it does not exist."""
+        project = await self.get(project_id)
+        if project is None:
+            return False
+        await self.db.execute(
+            delete(ProjectCanvas).where(ProjectCanvas.project_id == project_id)
+        )
+        await self.db.delete(project)
+        await self.db.commit()
+        return True
 
     async def list_with_version_counts(
         self, limit: int = 50, offset: int = 0

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="164px" height="85px" viewBox="0 0 164 85"><defs><symbol id="mx-symbol-b6lsbj" viewBox="0 0 20 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-b6lsbj .mx-symbol-b6lsbj-st0 { fill: var(--mx-r0); }
+#mx-symbol-b6lsbj .mx-symbol-b6lsbj-st1 { fill: var(--mx-r1); }
+#mx-symbol-b6lsbj .mx-symbol-b6lsbj-st2 { fill: var(--mx-r2); }
+#mx-symbol-b6lsbj .mx-symbol-b6lsbj-st3 { fill: var(--mx-r3); }</style>
+	<path class="mx-symbol-b6lsbj-st0" d="M9 6h2v10H9z"/>
+	<path class="mx-symbol-b6lsbj-st1" d="M20 17H0v2h20z"/>
+	<path class="mx-symbol-b6lsbj-st2" d="M12 16H8v4h4zM0 0h20v6H0z"/>
+	<path class="mx-symbol-b6lsbj-st1" d="M10 0h10v6H10z"/>
+	<path class="mx-symbol-b6lsbj-st3" d="M2 2h2v2H2z"/>
+	<path class="mx-symbol-b6lsbj-st2" d="M0 8h20v6H0z"/>
+	<path class="mx-symbol-b6lsbj-st1" d="M10 8h10v6H10z"/>
+	<path class="mx-symbol-b6lsbj-st3" d="M2 10h2v2H2z"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="140" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="140" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250);--mx-r3: rgb(255, 255, 255)" href="#mx-symbol-b6lsbj" xlink:href="#mx-symbol-b6lsbj" x="21" y="21" width="30" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud DNS</text></g></g></g></g></g></g></g></svg>

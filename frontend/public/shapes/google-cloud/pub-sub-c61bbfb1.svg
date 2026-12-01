@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="144px" height="85px" viewBox="0 0 144 85"><defs><symbol id="mx-symbol-xclcvt" viewBox="0 0 18.31999969482422 20.000001907348633" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-xclcvt .mx-symbol-xclcvt-st0 { fill: var(--mx-r0); }
+#mx-symbol-xclcvt .mx-symbol-xclcvt-st1 { fill: var(--mx-r1); }
+#mx-symbol-xclcvt .mx-symbol-xclcvt-st2 { fill: var(--mx-r2); }</style>
+	<defs>
+		<filter id="mx-symbol-xclcvt-A" x="4.64" y="4.19" width="14.73" height="12.76" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+			<feFlood flood-color="#fff"/>
+			<feBlend in="SourceGraphic"/>
+		</filter>
+		<mask id="mx-symbol-xclcvt-B" x="4.64" y="4.19" width="14.73" height="12.76" maskUnits="userSpaceOnUse">
+			<circle cx="12" cy="12.23" r="3.58" filter="url(#mx-symbol-xclcvt-A)"/>
+		</mask>
+	</defs>
+	<g class="mx-symbol-xclcvt-st0">
+		<circle cx="16.13" cy="6.21" r="1.72"/>
+		<circle cx="2.19" cy="6.21" r="1.72"/>
+		<circle cx="9.16" cy="18.28" r="1.72"/>
+	</g>
+	<g mask="url(#mx-symbol-xclcvt-B)" transform="translate(-2.84 -2)">
+		<path transform="matrix(.5 -.87 .87 .5 -4.59 20.53)" d="M14.69 10.22h1.59v8.04h-1.59z" class="mx-symbol-xclcvt-st1"/>
+		<path transform="rotate(330 8.523 14.244)" d="M4.49 13.45h8.04v1.59H4.49z" class="mx-symbol-xclcvt-st1"/>
+		<path d="M11.2 4.19h1.59v8.04H11.2z" class="mx-symbol-xclcvt-st1"/>
+	</g>
+	<g class="mx-symbol-xclcvt-st2">
+		<circle cx="9.16" cy="10.23" r="2.78"/>
+		<circle cx="2.19" cy="14.25" r="2.19"/>
+		<circle cx="16.13" cy="14.25" r="2.19"/>
+		<circle cx="9.16" cy="2.19" r="2.19"/>
+	</g>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="120" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="120" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(102, 157, 246);--mx-r1: rgb(66, 133, 244);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-xclcvt" xlink:href="#mx-symbol-xclcvt" x="22.5" y="21" width="27" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="71.5" y="34">Name</text><text x="71.5" y="48">Pub/Sub</text></g></g></g></g></g></g></g></svg>

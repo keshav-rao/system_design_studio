@@ -1,0 +1,865 @@
+{
+ "title": "Video Streaming Microservices Architecture",
+ "summary": "A video platform separates upload and asynchronous transcoding from read-heavy playback. A global CDN serves video segments; domain services handle identity, creators, search, recommendations, social interactions, telemetry, and playback. Specialized stores support raw/transcoded media, metadata, comments, search, features, and analytics.",
+ "nodes": [
+  {
+   "id": "client",
+   "slug": "mobile-web-client",
+   "category": "client",
+   "layer": "client",
+   "label": "Mobile App / Web App / TV",
+   "rationale": "Viewers watch and search; creators upload and manage videos.",
+   "position": {
+    "x": 40,
+    "y": 410
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "cdn",
+   "slug": "cloudflare-cdn",
+   "category": "cdn",
+   "layer": "edge",
+   "label": "CDN · Published Media Only",
+   "rationale": "Delivers public, authorized HLS/DASH manifests and segments; never reads raw uploads.",
+   "position": {
+    "x": 280,
+    "y": 100
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "gateway",
+   "slug": "kong-api-gateway",
+   "category": "gateway",
+   "layer": "gateway",
+   "label": "API Gateway · Rate Limited",
+   "rationale": "Routes HTTPS APIs, validates tokens, applies rate limits, and protects services.",
+   "position": {
+    "x": 280,
+    "y": 420
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "auth",
+   "slug": "jwt-auth-service",
+   "category": "auth",
+   "layer": "security",
+   "label": "Authentication",
+   "rationale": "Owns identity and token verification; account records are authoritative in PostgreSQL.",
+   "position": {
+    "x": 540,
+    "y": 40
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "user",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "User & Channel Service",
+   "rationale": "Owns creator profiles, channels, and account preferences.",
+   "position": {
+    "x": 540,
+    "y": 145
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "upload",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Upload Service",
+   "rationale": "Creates upload records and short-lived signed upload URLs; does not proxy large files.",
+   "position": {
+    "x": 540,
+    "y": 250
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "moderation",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Content Moderation Service",
+   "rationale": "Scans uploaded media and metadata; only approved assets enter transcoding.",
+   "position": {
+    "x": 540,
+    "y": 355
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "transcode",
+   "slug": "celery-worker",
+   "category": "compute",
+   "layer": "compute",
+   "label": "Transcoding Workers",
+   "rationale": "Idempotently transcode approved originals into multiple bitrate/resolution renditions.",
+   "position": {
+    "x": 540,
+    "y": 460
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "packaging",
+   "slug": "celery-worker",
+   "category": "compute",
+   "layer": "compute",
+   "label": "Packaging & Manifest Generator",
+   "rationale": "Packages renditions and writes HLS playlists / DASH manifests.",
+   "position": {
+    "x": 540,
+    "y": 565
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "thumbnail",
+   "slug": "celery-worker",
+   "category": "compute",
+   "layer": "compute",
+   "label": "Thumbnail Generator",
+   "rationale": "Extracts preview images and stores them with published media.",
+   "position": {
+    "x": 540,
+    "y": 670
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "watch",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Watch Service",
+   "rationale": "Reads published video metadata and watch state for playback pages.",
+   "position": {
+    "x": 820,
+    "y": 145
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "play",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Playback Session Service",
+   "rationale": "Creates playback sessions and returns signed manifest URLs.",
+   "position": {
+    "x": 820,
+    "y": 250
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "entitlement",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Entitlement Service",
+   "rationale": "Checks subscription, regional, age, and content access rules before playback.",
+   "position": {
+    "x": 820,
+    "y": 355
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "drm",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "DRM / License Service",
+   "rationale": "Issues playback keys only after entitlement succeeds for protected content.",
+   "position": {
+    "x": 820,
+    "y": 460
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "search",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Search Service",
+   "rationale": "Queries derived video/channel search index and autocomplete.",
+   "position": {
+    "x": 820,
+    "y": 565
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "recommend",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Recommendation Service",
+   "rationale": "Builds personalized feeds from asynchronously maintained viewing features.",
+   "position": {
+    "x": 820,
+    "y": 670
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "social",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Social & Comment Service",
+   "rationale": "Owns likes, comments, and creator community interactions.",
+   "position": {
+    "x": 1100,
+    "y": 145
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "ingestion",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Playback Event Ingestion",
+   "rationale": "Accepts batched view, progress, and playback quality telemetry.",
+   "position": {
+    "x": 1100,
+    "y": 250
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "analytics",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Analytics & View Count",
+   "rationale": "Aggregates deduplicated viewing events and creator metrics.",
+   "position": {
+    "x": 1100,
+    "y": 355
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "notification",
+   "slug": "go-microservice",
+   "category": "compute",
+   "layer": "application",
+   "label": "Notification Service",
+   "rationale": "Sends upload, comment, and live-stream alerts with retry status.",
+   "position": {
+    "x": 1100,
+    "y": 460
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "broker",
+   "slug": "apache-kafka",
+   "category": "streaming",
+   "layer": "async",
+   "label": "Kafka · Domain Event Stream",
+   "rationale": "Durable event topics fan out upload, playback, social, and catalog changes.",
+   "position": {
+    "x": 1100,
+    "y": 600
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "websocket",
+   "slug": "websocket-gateway",
+   "category": "gateway",
+   "layer": "gateway",
+   "label": "WebSocket Gateway",
+   "rationale": "Maintains live-chat and comment update connections.",
+   "position": {
+    "x": 1100,
+    "y": 720
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "main_db",
+   "slug": "postgresql",
+   "category": "database",
+   "layer": "data",
+   "label": "PostgreSQL · Authoritative Catalog",
+   "rationale": "System of record for users, channels, video lifecycle/metadata, entitlements, and comments; services own bounded schemas.",
+   "position": {
+    "x": 1400,
+    "y": 40
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "raw_video",
+   "slug": "aws-s3",
+   "category": "storage",
+   "layer": "storage",
+   "label": "Private Object Storage · Raw",
+   "rationale": "Private originals uploaded with signed URLs; available to moderation/transcoding only.",
+   "position": {
+    "x": 1400,
+    "y": 175
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "transcoded_video",
+   "slug": "aws-s3",
+   "category": "storage",
+   "layer": "storage",
+   "label": "Published Object Storage · HLS/DASH",
+   "rationale": "Approved renditions, playlists, and thumbnails; CDN origin for playback.",
+   "position": {
+    "x": 1400,
+    "y": 310
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "redis",
+   "slug": "redis-cache",
+   "category": "cache",
+   "layer": "data",
+   "label": "Redis · Derived Hot Cache",
+   "rationale": "Derived and evictable hot metadata, playback sessions, and recommendation features; never authoritative.",
+   "position": {
+    "x": 1400,
+    "y": 445
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "search_index",
+   "slug": "elasticsearch",
+   "category": "search",
+   "layer": "data",
+   "label": "Search Index · Derived",
+   "rationale": "Rebuildable discovery index projected from catalog events.",
+   "position": {
+    "x": 1400,
+    "y": 580
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "olap",
+   "slug": "clickhouse-olap",
+   "category": "analytics",
+   "layer": "data",
+   "label": "Analytics Warehouse · Derived",
+   "rationale": "Derived append-oriented aggregates for creator dashboards and offline model training.",
+   "position": {
+    "x": 1400,
+    "y": 715
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "push",
+   "slug": "firebase-fcm",
+   "category": "notification",
+   "layer": "infra",
+   "label": "Push Providers · FCM / APNs / WebPush",
+   "rationale": "External delivery providers; not a source of notification state.",
+   "position": {
+    "x": 1400,
+    "y": 850
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "dlq",
+   "slug": "apache-kafka",
+   "category": "streaming",
+   "layer": "async",
+   "label": "Dead-Letter Topic",
+   "rationale": "Quarantines poison events after bounded retries for inspection and replay.",
+   "position": {
+    "x": 1100,
+    "y": 850
+   },
+   "replicas": 3,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "observability",
+   "slug": "opentelemetry-collector",
+   "category": "observability",
+   "layer": "observability",
+   "label": "Observability · Metrics / Logs / Traces",
+   "rationale": "Correlates requests, transcode jobs, queue lag, delivery errors, and service health.",
+   "position": {
+    "x": 820,
+    "y": 850
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  }
+ ],
+ "edges": [
+  {
+   "source_id": "client",
+   "target_id": "cdn",
+   "protocol": "HTTPS",
+   "label": "Request cached video manifest or segment"
+  },
+  {
+   "source_id": "cdn",
+   "target_id": "client",
+   "protocol": "HTTPS",
+   "label": "Deliver authorized cached video segments"
+  },
+  {
+   "source_id": "client",
+   "target_id": "gateway",
+   "protocol": "HTTPS",
+   "label": "Authenticated application API request"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "auth",
+   "protocol": "HTTPS",
+   "label": "Validate access token and rate limit request"
+  },
+  {
+   "source_id": "auth",
+   "target_id": "main_db",
+   "protocol": "SQL",
+   "label": "Read/write identity-owned account schema"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "user",
+   "protocol": "HTTPS",
+   "label": "Read or update profile and channel"
+  },
+  {
+   "source_id": "user",
+   "target_id": "main_db",
+   "protocol": "SQL",
+   "label": "Read/write user and channel service-owned schema"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "upload",
+   "protocol": "HTTPS",
+   "label": "Create upload session"
+  },
+  {
+   "source_id": "upload",
+   "target_id": "client",
+   "protocol": "HTTPS",
+   "label": "Return short-lived signed upload URL"
+  },
+  {
+   "source_id": "client",
+   "target_id": "raw_video",
+   "protocol": "S3 API",
+   "label": "Resumable original upload using signed URL"
+  },
+  {
+   "source_id": "upload",
+   "target_id": "main_db",
+   "protocol": "SQL",
+   "label": "Persist upload owner and lifecycle state"
+  },
+  {
+   "source_id": "raw_video",
+   "target_id": "broker",
+   "protocol": "Kafka",
+   "label": "VideoUploaded event after object commit"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "moderation",
+   "protocol": "Kafka",
+   "label": "Queue media and metadata safety review"
+  },
+  {
+   "source_id": "moderation",
+   "target_id": "raw_video",
+   "protocol": "S3 API",
+   "label": "Read private source for content scan"
+  },
+  {
+   "source_id": "moderation",
+   "target_id": "main_db",
+   "protocol": "SQL",
+   "label": "Persist moderation-owned decision and audit records"
+  },
+  {
+   "source_id": "moderation",
+   "target_id": "broker",
+   "protocol": "Kafka",
+   "label": "Publish ModerationApproved or Rejected"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "transcode",
+   "protocol": "Kafka",
+   "label": "Dispatch approved transcode job"
+  },
+  {
+   "source_id": "transcode",
+   "target_id": "raw_video",
+   "protocol": "S3 API",
+   "label": "Read approved original by object key"
+  },
+  {
+   "source_id": "transcode",
+   "target_id": "packaging",
+   "protocol": "Internal",
+   "label": "Write encoded bitrate renditions"
+  },
+  {
+   "source_id": "packaging",
+   "target_id": "transcoded_video",
+   "protocol": "S3 API",
+   "label": "Persist HLS/DASH manifests and segments"
+  },
+  {
+   "source_id": "transcode",
+   "target_id": "thumbnail",
+   "protocol": "Internal",
+   "label": "Send frame extraction task"
+  },
+  {
+   "source_id": "thumbnail",
+   "target_id": "transcoded_video",
+   "protocol": "S3 API",
+   "label": "Store generated preview images"
+  },
+  {
+   "source_id": "packaging",
+   "target_id": "broker",
+   "protocol": "Kafka",
+   "label": "Publish VideoReady with manifest and rendition metadata"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "upload",
+   "protocol": "Kafka",
+   "label": "Consume processing status for upload-owned lifecycle state"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "dlq",
+   "protocol": "Kafka",
+   "label": "Route repeatedly failed event after bounded retries"
+  },
+  {
+   "source_id": "transcoded_video",
+   "target_id": "cdn",
+   "protocol": "HTTPS",
+   "label": "Serve published manifest/segment origin on cache miss"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "play",
+   "protocol": "HTTPS",
+   "label": "Request playback session"
+  },
+  {
+   "source_id": "play",
+   "target_id": "entitlement",
+   "protocol": "HTTPS",
+   "label": "Authorize video, region, and subscription"
+  },
+  {
+   "source_id": "entitlement",
+   "target_id": "main_db",
+   "protocol": "SQL",
+   "label": "Read authoritative access and subscription state"
+  },
+  {
+   "source_id": "play",
+   "target_id": "watch",
+   "protocol": "HTTPS",
+   "label": "Resolve published video and watch state"
+  },
+  {
+   "source_id": "watch",
+   "target_id": "redis",
+   "protocol": "RESP",
+   "label": "Read-through hot catalog and playback cache"
+  },
+  {
+   "source_id": "watch",
+   "target_id": "main_db",
+   "protocol": "SQL",
+   "label": "Read authoritative video metadata on cache miss"
+  },
+  {
+   "source_id": "play",
+   "target_id": "client",
+   "protocol": "HTTPS",
+   "label": "Return signed manifest URL after authorization"
+  },
+  {
+   "source_id": "play",
+   "target_id": "drm",
+   "protocol": "HTTPS",
+   "label": "Request content license for protected playback"
+  },
+  {
+   "source_id": "drm",
+   "target_id": "client",
+   "protocol": "HTTPS",
+   "label": "Deliver playback license after entitlement check"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "search",
+   "protocol": "HTTPS",
+   "label": "Search videos, channels, and playlists"
+  },
+  {
+   "source_id": "search",
+   "target_id": "search_index",
+   "protocol": "HTTPS",
+   "label": "Query derived search index"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "search_index",
+   "protocol": "Kafka",
+   "label": "Project VideoPublished changes into search"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "recommend",
+   "protocol": "HTTPS",
+   "label": "Request personalized home feed"
+  },
+  {
+   "source_id": "recommend",
+   "target_id": "redis",
+   "protocol": "RESP",
+   "label": "Read derived user/video recommendation features"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "recommend",
+   "protocol": "Kafka",
+   "label": "Refresh feed features from user activity"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "social",
+   "protocol": "HTTPS",
+   "label": "Create comment or like"
+  },
+  {
+   "source_id": "social",
+   "target_id": "main_db",
+   "protocol": "SQL",
+   "label": "Persist authoritative comment and reaction"
+  },
+  {
+   "source_id": "social",
+   "target_id": "broker",
+   "protocol": "Kafka",
+   "label": "Publish CommentCreated and LikeCreated"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "ingestion",
+   "protocol": "HTTPS",
+   "label": "Submit batched playback telemetry"
+  },
+  {
+   "source_id": "ingestion",
+   "target_id": "broker",
+   "protocol": "Kafka",
+   "label": "Publish deduplicated PlaybackEvent"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "analytics",
+   "protocol": "Kafka",
+   "label": "Consume playback and social event stream"
+  },
+  {
+   "source_id": "analytics",
+   "target_id": "olap",
+   "protocol": "SQL",
+   "label": "Write derived view and creator aggregates"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "notification",
+   "protocol": "Kafka",
+   "label": "Consume upload, reply, and live events"
+  },
+  {
+   "source_id": "notification",
+   "target_id": "push",
+   "protocol": "HTTPS",
+   "label": "Deliver retryable device notification"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "websocket",
+   "protocol": "WebSocket",
+   "label": "Establish authenticated live connection"
+  },
+  {
+   "source_id": "social",
+   "target_id": "websocket",
+   "protocol": "WebSocket",
+   "label": "Fan out new comments to live viewers"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "observability",
+   "protocol": "OTLP",
+   "label": "Emit correlated request metrics, logs, and traces"
+  },
+  {
+   "source_id": "transcode",
+   "target_id": "observability",
+   "protocol": "OTLP",
+   "label": "Report job duration, retries, and failures"
+  },
+  {
+   "source_id": "broker",
+   "target_id": "observability",
+   "protocol": "OTLP",
+   "label": "Expose consumer lag and dead-letter counts"
+  }
+ ]
+}

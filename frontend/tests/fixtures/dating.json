@@ -1,0 +1,478 @@
+{
+ "title": "Dating App Microservices Architecture",
+ "summary": "A domain-oriented dating platform with separate profile, discovery, swipe, chat, matching, subscription, analytics, and notification services. Client traffic enters through the CDN for static/media delivery and through the API gateway for application requests. Domain data uses purpose-specific stores; the event broker decouples matching and analytics consumers.",
+ "nodes": [
+  {
+   "id": "client",
+   "slug": "mobile-web-client",
+   "category": "client",
+   "layer": "client",
+   "label": "Mobile App / Web App",
+   "rationale": "User-facing clients load static assets and call authenticated APIs.",
+   "position": {
+    "x": 50,
+    "y": 300
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "cdn",
+   "slug": "cloudflare-cdn",
+   "category": "compute",
+   "layer": "edge",
+   "label": "CDN",
+   "rationale": "Caches static assets and profile media near users.",
+   "position": {
+    "x": 270,
+    "y": 100
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "gateway",
+   "slug": "kong-api-gateway",
+   "category": "compute",
+   "layer": "gateway",
+   "label": "API Gateway / Load Balancer",
+   "rationale": "Routes API calls and applies shared edge policies.",
+   "position": {
+    "x": 270,
+    "y": 430
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "auth",
+   "slug": "jwt-auth-service",
+   "category": "compute",
+   "layer": "security",
+   "label": "Authentication",
+   "rationale": "Verifies identities and issues access tokens.",
+   "position": {
+    "x": 520,
+    "y": 35
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "profile",
+   "slug": "go-microservice",
+   "category": "service",
+   "layer": "application",
+   "label": "Profile Service",
+   "rationale": "Owns profiles, preferences, and profile lifecycle.",
+   "position": {
+    "x": 520,
+    "y": 160
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "discovery",
+   "slug": "go-microservice",
+   "category": "service",
+   "layer": "application",
+   "label": "Discovery Service",
+   "rationale": "Finds candidate profiles using location and preferences.",
+   "position": {
+    "x": 520,
+    "y": 285
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "swipe",
+   "slug": "go-microservice",
+   "category": "service",
+   "layer": "application",
+   "label": "Swipe Service",
+   "rationale": "Records likes and passes idempotently.",
+   "position": {
+    "x": 520,
+    "y": 410
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "chat",
+   "slug": "go-microservice",
+   "category": "service",
+   "layer": "application",
+   "label": "Chat Service",
+   "rationale": "Authorizes conversations and persists messages.",
+   "position": {
+    "x": 520,
+    "y": 535
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "subscription",
+   "slug": "go-microservice",
+   "category": "service",
+   "layer": "application",
+   "label": "Subscription Service",
+   "rationale": "Manages entitlements and subscription lifecycle.",
+   "position": {
+    "x": 520,
+    "y": 660
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "object_storage",
+   "slug": "aws-s3",
+   "category": "compute",
+   "layer": "storage",
+   "label": "Object Storage",
+   "rationale": "Stores profile photos and media outside the application database.",
+   "position": {
+    "x": 800,
+    "y": 90
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "geo_index",
+   "slug": "elasticsearch",
+   "category": "compute",
+   "layer": "data",
+   "label": "Geo Index",
+   "rationale": "Indexes geospatial candidate lookups.",
+   "position": {
+    "x": 800,
+    "y": 210
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "redis",
+   "slug": "redis-cache",
+   "category": "compute",
+   "layer": "data",
+   "label": "Redis",
+   "rationale": "Caches hot profiles, sessions, and candidate state.",
+   "position": {
+    "x": 800,
+    "y": 330
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "event_broker",
+   "slug": "apache-kafka",
+   "category": "compute",
+   "layer": "async",
+   "label": "Event Broker",
+   "rationale": "Delivers durable domain events to independent consumers.",
+   "position": {
+    "x": 800,
+    "y": 455
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "websocket",
+   "slug": "websocket-gateway",
+   "category": "compute",
+   "layer": "gateway",
+   "label": "WebSocket Gateway",
+   "rationale": "Maintains authenticated real-time client connections.",
+   "position": {
+    "x": 800,
+    "y": 575
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "matching",
+   "slug": "go-microservice",
+   "category": "service",
+   "layer": "application",
+   "label": "Matching Service",
+   "rationale": "Creates one match for each reciprocal like pair.",
+   "position": {
+    "x": 1080,
+    "y": 300
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "analytics",
+   "slug": "clickhouse-olap",
+   "category": "database",
+   "layer": "data",
+   "label": "Analytics",
+   "rationale": "Consumes product events for reporting and experimentation.",
+   "position": {
+    "x": 1080,
+    "y": 430
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "message_store",
+   "slug": "apache-cassandra",
+   "category": "database",
+   "layer": "data",
+   "label": "Message Store",
+   "rationale": "Stores conversation history for durable offline retrieval.",
+   "position": {
+    "x": 1080,
+    "y": 560
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "postgres",
+   "slug": "postgresql",
+   "category": "database",
+   "layer": "data",
+   "label": "PostgreSQL",
+   "rationale": "Stores authoritative accounts, profiles, swipes, matches, and subscriptions.",
+   "position": {
+    "x": 1360,
+    "y": 150
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "notification",
+   "slug": "go-microservice",
+   "category": "service",
+   "layer": "application",
+   "label": "Notification Service",
+   "rationale": "Formats and dispatches match and message notifications.",
+   "position": {
+    "x": 1360,
+    "y": 385
+   },
+   "replicas": 2,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  },
+  {
+   "id": "push",
+   "slug": "firebase-fcm",
+   "category": "compute",
+   "layer": "infra",
+   "label": "FCM / APNs",
+   "rationale": "Delivers push notifications to mobile devices.",
+   "position": {
+    "x": 1360,
+    "y": 565
+   },
+   "replicas": 1,
+   "protocols": [
+    "HTTPS"
+   ],
+   "limits": {}
+  }
+ ],
+ "edges": [
+  {
+   "source_id": "client",
+   "target_id": "cdn",
+   "protocol": "HTTPS"
+  },
+  {
+   "source_id": "client",
+   "target_id": "gateway",
+   "protocol": "HTTPS"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "auth",
+   "protocol": "HTTPS"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "profile",
+   "protocol": "HTTP"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "discovery",
+   "protocol": "HTTP"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "swipe",
+   "protocol": "HTTP"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "chat",
+   "protocol": "HTTP"
+  },
+  {
+   "source_id": "gateway",
+   "target_id": "subscription",
+   "protocol": "HTTP"
+  },
+  {
+   "source_id": "auth",
+   "target_id": "postgres",
+   "protocol": "SQL"
+  },
+  {
+   "source_id": "profile",
+   "target_id": "object_storage",
+   "protocol": "S3 API"
+  },
+  {
+   "source_id": "profile",
+   "target_id": "postgres",
+   "protocol": "SQL"
+  },
+  {
+   "source_id": "discovery",
+   "target_id": "geo_index",
+   "protocol": "HTTP"
+  },
+  {
+   "source_id": "discovery",
+   "target_id": "redis",
+   "protocol": "RESP"
+  },
+  {
+   "source_id": "swipe",
+   "target_id": "postgres",
+   "protocol": "SQL"
+  },
+  {
+   "source_id": "swipe",
+   "target_id": "event_broker",
+   "protocol": "Kafka"
+  },
+  {
+   "source_id": "chat",
+   "target_id": "websocket",
+   "protocol": "WebSocket"
+  },
+  {
+   "source_id": "chat",
+   "target_id": "message_store",
+   "protocol": "SQL"
+  },
+  {
+   "source_id": "subscription",
+   "target_id": "postgres",
+   "protocol": "SQL"
+  },
+  {
+   "source_id": "event_broker",
+   "target_id": "matching",
+   "protocol": "Kafka"
+  },
+  {
+   "source_id": "event_broker",
+   "target_id": "analytics",
+   "protocol": "Kafka"
+  },
+  {
+   "source_id": "event_broker",
+   "target_id": "subscription",
+   "protocol": "Kafka"
+  },
+  {
+   "source_id": "matching",
+   "target_id": "postgres",
+   "protocol": "SQL"
+  },
+  {
+   "source_id": "matching",
+   "target_id": "notification",
+   "protocol": "HTTP"
+  },
+  {
+   "source_id": "notification",
+   "target_id": "push",
+   "protocol": "HTTPS"
+  },
+  {
+   "source_id": "websocket",
+   "target_id": "client",
+   "protocol": "WebSocket"
+  },
+  {
+   "source_id": "cdn",
+   "target_id": "object_storage",
+   "protocol": "HTTPS"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="154px" height="85px" viewBox="0 0 154 85"><defs><symbol id="mx-symbol-17wygm1" viewBox="0 0 20 16" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-17wygm1 .mx-symbol-17wygm1-st0 { fill: var(--mx-r0); }
+#mx-symbol-17wygm1 .mx-symbol-17wygm1-st1 { fill: var(--mx-r1); }
+#mx-symbol-17wygm1 .mx-symbol-17wygm1-st2 { fill: var(--mx-r2); }</style>
+	<g class="mx-symbol-17wygm1-st0">
+		<path d="M10 16L0 8h4l6 4.99z"/>
+		<path d="M20 8l-10 8v-3.01L16 8z"/>
+	</g>
+	<g class="mx-symbol-17wygm1-st1">
+		<path d="M10 3.01L4 8H0l10-8z"/>
+		<path d="M20 8L10 0v3.01L16 8z"/>
+	</g>
+	<circle class="mx-symbol-17wygm1-st2" cx="10" cy="8" r="2"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(102, 157, 246);--mx-r1: rgb(174, 203, 250);--mx-r2: rgb(66, 133, 244)" href="#mx-symbol-17wygm1" xlink:href="#mx-symbol-17wygm1" x="21" y="24" width="30" height="24"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Vision API</text></g></g></g></g></g></g></g></svg>

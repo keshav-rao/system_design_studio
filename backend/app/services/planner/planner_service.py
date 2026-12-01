@@ -38,6 +38,7 @@ from app.services.catalog.catalog_service import CatalogService
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.graph import ArchitecturePlannerGraph
 from app.services.planner.interview_service import InterviewService
+from app.services.planner.platform_service import extract_choices
 from app.services.planner.providers import get_llm_adapter
 from app.services.planner.providers.base import BaseLLMAdapter
 from app.services.validator.validator_service import ValidatorService
@@ -158,6 +159,9 @@ class PlannerService:
             assumed_keys = set(DesignRequirements.model_fields)
 
         final_reqs = final_reqs or DesignRequirements()
+        platform_choices = extract_choices(
+            {a.question_id: a.answer for a in req.interview_answers}
+        )
         project.description = req.app_description
         # Persist the reviewed specification before any model call so every
         # workflow stage starts from the same durable project state.
@@ -170,6 +174,7 @@ class PlannerService:
                     for item in req.functional_requirements
                 ],
                 "discovery_context": req.discovery_context,
+                "platform_choices": platform_choices,
             },
             assumed_keys,
         )
@@ -184,6 +189,7 @@ class PlannerService:
                 project_id=project_id,
                 catalog_context=catalog_context,
                 functional_requirements=req.functional_requirements,
+                platform_choices=platform_choices,
             )
             proposal_data: dict[str, Any] = state.get("proposal") or {}
             if not proposal_data:
@@ -286,7 +292,12 @@ class PlannerService:
             f"{json.dumps(scoped_nodes)}\n"
             f"Existing design summary: {previous.summary}"
         )
+        stored = await ProjectRepository(db).list_requirements(project_id)
+        platform_choices = next(
+            (r.value for r in stored if r.key == "platform_choices"), None
+        )
         state = await self.graph.plan(
+            platform_choices=platform_choices or {},
             app_description=(
                 f"{previous.title}. Focused redesign request: {req.change_description}"
             ),

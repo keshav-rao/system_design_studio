@@ -31,6 +31,7 @@ from app.schemas.validator import DesignRequirements
 from app.services.catalog.catalog_service import CatalogService
 from app.services.intelligence.adr_service import ADRService
 from app.services.knowledge.service import KnowledgeService
+from app.services.planner.platform_service import apply_choices
 from app.services.planner.providers.base import BaseLLMAdapter
 from app.services.validator.validator_service import ValidatorService
 
@@ -48,6 +49,7 @@ class PlannerState(TypedDict, total=False):
     requirements: dict[str, Any]
     retrieved_evidence: list[dict[str, Any]]
     catalog_context: list[str]
+    platform_choices: dict[str, str]
     raw_llm_output: str | None
     proposal: dict[str, Any] | None
     architecture_ir: dict[str, Any] | None
@@ -229,6 +231,8 @@ class ArchitecturePlannerGraph:
                 FunctionalRequirement.model_validate(item)
                 for item in state.get("functional_requirements", [])
             ]
+            # Before catalog grounding, so limits come from the chosen products.
+            apply_choices(proposal, state.get("platform_choices", {}))
             allowed_slugs = set(state.get("catalog_slugs", []))
             unknown_slugs = {node.slug for node in proposal.nodes} - allowed_slugs
             if allowed_slugs and unknown_slugs:
@@ -412,6 +416,7 @@ class ArchitecturePlannerGraph:
         project_id: uuid.UUID | None = None,
         catalog_context: list[dict[str, Any]] | None = None,
         functional_requirements: list[FunctionalRequirement] | None = None,
+        platform_choices: dict[str, str] | None = None,
     ) -> PlannerState:
         """Run the full LangGraph planning pipeline."""
         reqs_dict = (
@@ -427,6 +432,7 @@ class ArchitecturePlannerGraph:
             "catalog_context": [
                 json.dumps(item, sort_keys=True) for item in (catalog_context or [])
             ],
+            "platform_choices": platform_choices or {},
             "catalog_slugs": [item["slug"] for item in (catalog_context or [])],
             "functional_requirements": [
                 item.model_dump(mode="json")

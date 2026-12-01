@@ -194,6 +194,8 @@ class ProjectResponse(BaseModel):
     updated_at: datetime
     status: str = "interviewing"
     versions_count: int = 0
+    has_canvas: bool = False
+    canvas_saved_at: datetime | None = None
 
 
 class PlanRequest(BaseModel):

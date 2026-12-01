@@ -10,6 +10,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "app/data/*" = ["E501"]
+"app/services/pricing/*" = ["E501"]
+"tests/test_cost_intelligence.py" = ["E501"]
 "app/services/planner/providers/mock_adapter.py" = ["E501"]
 "app/services/planner/interview_service.py" = ["E501"]
 

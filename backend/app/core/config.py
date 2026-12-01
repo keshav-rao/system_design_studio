@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     LLM_HF_BUCKET: str = "keshavrao887/DeepSeek-R1-Distill-Qwen-32B-bucket"
     LLM_LOCAL_MODEL_PATH: str = "./models/DeepSeek-R1-Distill-Qwen-32B"
 
+    # Automatic price synchronization (AWS, Azure and ECB need no key)
+    PRICE_SYNC_ENABLED: bool = True
+    GCP_BILLING_API_KEY: str | None = None
+
     # Logging
     LOG_LEVEL: str = "INFO"
 

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="154px" height="85px" viewBox="0 0 154 85"><defs><symbol id="mx-symbol-was33i" viewBox="0 0 20 18.600000381469727" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-was33i .mx-symbol-was33i-st0 { fill: var(--mx-r0); }
+#mx-symbol-was33i .mx-symbol-was33i-st1 { fill: var(--mx-r1); }
+#mx-symbol-was33i .mx-symbol-was33i-st2 { fill-rule: evenodd; }
+#mx-symbol-was33i .mx-symbol-was33i-st3 { fill: var(--mx-r2); }</style>
+	<circle cx="10" cy="9.3" r="1.6" class="mx-symbol-was33i-st0"/>
+	<path d="M12.69 5.8l-.74-.7H5.58v1.4h6.37z" class="mx-symbol-was33i-st1 mx-symbol-was33i-st2"/>
+	<circle cx="4.8" cy="5.8" r="1.23" class="mx-symbol-was33i-st3"/>
+	<circle cx="15.2" cy="5.8" r="1.6" class="mx-symbol-was33i-st0"/>
+	<path d="M14.38 13.5v-1.4H8.1l-.74.7.74.7z" class="mx-symbol-was33i-st1 mx-symbol-was33i-st2"/>
+	<circle cx="4.8" cy="12.8" r="1.6" class="mx-symbol-was33i-st0"/>
+	<circle cx="15.2" cy="12.8" r="1.23" class="mx-symbol-was33i-st3"/>
+	<path d="M15.6 1.6l-.74-.7H2.18v1.4h12.68z" class="mx-symbol-was33i-st1 mx-symbol-was33i-st2"/>
+	<circle cx="1.6" cy="1.6" r="1.23" class="mx-symbol-was33i-st3"/>
+	<circle cx="18.4" cy="1.6" r="1.6" class="mx-symbol-was33i-st0"/>
+	<path d="M17.84 17.7v-1.4H5.14l-.74.7.74.7z" class="mx-symbol-was33i-st1 mx-symbol-was33i-st2"/>
+	<circle cx="1.6" cy="17" r="1.6" class="mx-symbol-was33i-st0"/>
+	<circle cx="18.4" cy="17" r="1.23" class="mx-symbol-was33i-st3"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(174, 203, 250);--mx-r1: rgb(66, 133, 244);--mx-r2: rgb(102, 157, 246)" href="#mx-symbol-was33i" xlink:href="#mx-symbol-was33i" x="21" y="22" width="30" height="28"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Genomics</text></g></g></g></g></g></g></g></svg>

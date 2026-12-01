@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.project import Project
 from app.repositories import ProjectRepository
+from app.repositories.canvas_repository import CanvasRepository
 from app.schemas.capacity import ArchitectureCapacityReport, WorkloadInput
 from app.schemas.cost import ArchitectureCostReport, CloudProvider
 from app.schemas.patch import ArchitecturePatchRequest, PatchResultResponse
@@ -45,7 +47,9 @@ def get_planner_service(
     )
 
 
-def _project_response(project: Project, versions_count: int) -> ProjectResponse:
+def _project_response(
+    project: Project, versions_count: int, canvas_saved_at: datetime | None = None
+) -> ProjectResponse:
     return ProjectResponse(
         id=project.id,
         name=project.name,
@@ -54,6 +58,8 @@ def _project_response(project: Project, versions_count: int) -> ProjectResponse:
         created_at=project.created_at,
         updated_at=project.updated_at,
         versions_count=versions_count,
+        has_canvas=canvas_saved_at is not None,
+        canvas_saved_at=canvas_saved_at,
     )
 
 
@@ -89,7 +95,8 @@ async def list_projects(
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> list[ProjectResponse]:
     rows = await planner_service.list_projects(db, limit=limit, offset=offset)
-    return [_project_response(p, count) for p, count in rows]
+    saved = await CanvasRepository(db).saved_at([p.id for p, _ in rows])
+    return [_project_response(p, count, saved.get(p.id)) for p, count in rows]
 
 
 @router.get(
@@ -109,7 +116,8 @@ async def get_project(
             detail=f"Project with ID '{project_id}' not found.",
         )
     count = await ProjectRepository(db).count_versions(project_id)
-    return _project_response(project, count)
+    saved = await CanvasRepository(db).saved_at([project_id])
+    return _project_response(project, count, saved.get(project_id))
 
 
 # ---------------------------------------------------------------------------

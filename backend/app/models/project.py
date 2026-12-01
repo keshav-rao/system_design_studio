@@ -69,6 +69,22 @@ class Project(Base):
     )
 
 
+class ProjectCanvas(Base):
+    """The saved, hand-edited canvas of a project."""
+
+    __tablename__ = "project_canvases"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    design_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    document: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+
 class Requirement(Base):
     """Current value of one requirement for a project."""
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="154px" height="85px" viewBox="0 0 154 85"><defs><symbol id="mx-symbol-1ojtl3e" viewBox="0 0 20.00104522705078 20.00104522705078" preserveAspectRatio="none" fill-rule="evenodd">
+	<style type="text/css">#mx-symbol-1ojtl3e .mx-symbol-1ojtl3e-st0 { fill: var(--mx-r0); }
+#mx-symbol-1ojtl3e .mx-symbol-1ojtl3e-st1 { fill: var(--mx-r1); }
+#mx-symbol-1ojtl3e .mx-symbol-1ojtl3e-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-1ojtl3e-st0" d="M4.73 8.83v2.63a4.91 4.91 0 0 0 1.71 1.74V8.83z"/>
+	<path class="mx-symbol-1ojtl3e-st1" d="M7.89 6.41v7.53A7.62 7.62 0 0 0 9 14a8 8 0 0 0 1 0V6.41z"/>
+	<path class="mx-symbol-1ojtl3e-st0" d="M11.64 9.86v3.29a5 5 0 0 0 1.7-1.82V9.86z"/>
+	<path class="mx-symbol-1ojtl3e-st2" d="M15.74 14.32l-1.42 1.42a.42.42 0 0 0 0 .6l3.54 3.54a.42.42 0 0 0 .59 0l1.43-1.43a.42.42 0 0 0 0-.59l-3.54-3.54a.42.42 0 0 0-.6 0"/>
+	<path class="mx-symbol-1ojtl3e-st1" d="M9 0a9 9 0 1 0 0 18A9 9 0 1 0 9 0m0 15.69a6.68 6.68 0 0 1 .007-13.36 6.68 6.68 0 0 1 4.727 11.403A6.68 6.68 0 0 1 9 15.69"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(174, 203, 250);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(66, 133, 244)" href="#mx-symbol-1ojtl3e" xlink:href="#mx-symbol-1ojtl3e" x="21" y="21" width="30" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">BigQuery</text></g></g></g></g></g></g></g></svg>

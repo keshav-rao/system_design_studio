@@ -1,0 +1,8 @@
+Shapes converted from the draw.io project (https://github.com/jgraph/drawio), Copyright JGraph Ltd and draw.io AG.
+Converted to SVG from src/main/webapp/shapes; this is a modified form of the originals. Source code licence: see LICENSE-APACHE-2.0.txt.
+This project is not affiliated with or endorsed by draw.io. Product names and logos belong to their owners.
+
+Terms of src/main/webapp/shapes/LICENSE:
+
+The icon sets and stencil libraries included in this software, and any derivatives thereof (including conversions to other formats, traced reproductions, substantially similar visual representations, or AI-generated images created using these icons as reference or training input), may not be used as software assets in, distributed for use with, or incorporated into Atlassian products or products distributed through the Atlassian marketplace or plugin ecosystem, without explicit written permission.
+This restriction does not apply to end-user diagram output (such as exported images or documents) created using this software.

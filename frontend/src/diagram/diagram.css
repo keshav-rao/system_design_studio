@@ -1,0 +1,18 @@
+.diagram-node{position:relative;font-family:Inter,Roboto,Helvetica,Arial,sans-serif}
+.diagram-node svg{display:block}
+.diagram-node.is-selected{outline:2px solid #2f7de1;outline-offset:5px}
+.diagram-edge-label{position:absolute;pointer-events:none;background:#fff;padding:1px 4px;text-align:center;font:10.5px/12px Inter,Roboto,Helvetica,Arial,sans-serif;color:#23292f}
+.diagram-edge-label span{display:block;white-space:nowrap}
+.reactflow-wrap .react-flow{background:#fff}
+.architecture-svg.diagram{background:#fff;border-color:#d5dae0;max-height:82vh}
+.architecture-svg.diagram svg{min-width:0;max-width:none;margin:0 auto}
+.architecture-svg.diagram.fit svg{width:100%;height:auto}
+.architecture-svg.diagram.tracing [data-edge]:not(.on){opacity:.1}
+.architecture-svg.diagram.tracing [data-node]:not(.on){opacity:.28}
+.library-icon,.inspector-symbol{background:#fff!important}
+.component-drawer>.search-box{flex:none}
+.library-icon img{display:block}
+.library-more{width:100%;margin:8px 0;justify-content:center}
+.library-foot a{color:inherit}
+.diagram-status{padding:32px;color:#3d4650;font-size:13px}
+.diagram-actions{display:flex;gap:8px;flex-wrap:wrap}

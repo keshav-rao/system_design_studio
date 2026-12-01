@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="184px" height="85px" viewBox="0 0 184 85"><defs><symbol id="mx-symbol-gw1x3k" viewBox="0 0 20 18.759998321533203" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-gw1x3k .mx-symbol-gw1x3k-st0 { fill: var(--mx-r0); }
+#mx-symbol-gw1x3k .mx-symbol-gw1x3k-st1 { fill: var(--mx-r1); }
+#mx-symbol-gw1x3k .mx-symbol-gw1x3k-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-gw1x3k-st1" d="M10.62 16.45L4.3 10.31l-1.36.77 6.59 6.52zm5.07-7.63l1.78-.38-6.9-7L9.48 2.6z" fill-rule="evenodd"/>
+	<path class="mx-symbol-gw1x3k-st0" d="M9.38 2.51h1.25v5H9.38zm0 9.37h1.25v5H9.38z"/>
+	<g class="mx-symbol-gw1x3k-st2">
+		<circle cx="10" cy="1.88" r="1.88"/>
+		<circle cx="10" cy="16.88" r="1.88"/>
+	</g>
+	<path class="mx-symbol-gw1x3k-st1" d="M19.37 10.63H4.3L.66 8.76h15.07z" fill-rule="evenodd"/>
+	<g class="mx-symbol-gw1x3k-st2">
+		<circle cx="2.5" cy="9.69" r="2.5"/>
+		<circle cx="17.5" cy="9.69" r="2.5"/>
+	</g>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="160" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="160" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-gw1x3k" xlink:href="#mx-symbol-gw1x3k" x="21" y="21.71" width="30" height="28.57"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud Network</text></g></g></g></g></g></g></g></svg>

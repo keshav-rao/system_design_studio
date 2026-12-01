@@ -23,7 +23,7 @@ export function DiscoveryFlow({ onBack, onGenerated }: Props) {
     try {
       const response = await api.discover({ app_description: idea, answers: [] })
       setQuestion(response.questions[0] ?? null); setQuestionTrail(response.questions[0] ? [response.questions[0]] : []); setDone(response.completed); setStarted(true)
-      setProjectName(idea.split(/[.!?]/)[0].slice(0, 60))
+      setProjectName(name => name.trim() || idea.split(/[.!?]/)[0].slice(0, 60))
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not start discovery.') }
     finally { setBusy(false) }
   }
@@ -61,7 +61,7 @@ export function DiscoveryFlow({ onBack, onGenerated }: Props) {
   const progress = started ? (done ? 100 : Math.min(92, Math.round((answers.length / (answers.length + 2)) * 100))) : 0
   const toggle = (option: string) => setChoice(current => question?.multiple ? current.includes(option) ? current.filter(x => x !== option) : [...current, option] : [option])
 
-  return <main className="discovery-page"><header className="discovery-top"><button className="text-action" onClick={onBack}><ArrowLeft size={16}/> Back</button><span> SYSTEMSKETCHER <i/> ARCHITECTURE DISCOVERY</span><span>PRIVATE SESSION</span></header>
+  return <main className="discovery-page"><header className="discovery-top"><button className="text-action" onClick={onBack}><ArrowLeft size={16}/> Back</button><span> SYSTEM DESIGN STUDIO <i/> ARCHITECTURE DISCOVERY</span><span>PRIVATE SESSION</span></header>
     <section className="discovery-card"><div className="discovery-progress"><span style={{width:`${progress}%`}}/></div><div className="discovery-inner">
       {!started ? <><div className="discovery-step">01 <span>PROJECT BRIEF</span></div><div className="discovery-icon"><Sparkles size={20}/></div><h1>What are you building?</h1><p className="discovery-lead">Start with the product idea. I’ll ask only the questions that can change its architecture.</p><label className="discovery-label">PROJECT NAME<input value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder="e.g. Nearby"/></label><label className="discovery-label">DESCRIBE YOUR APP<textarea value={idea} onChange={e=>setIdea(e.target.value)} placeholder="Who uses it, what they do, and the main problem it solves…" rows={5}/></label><div className="discovery-hint">A few sentences are enough. You can refine the design later.</div><button className="button button-primary discovery-next" disabled={busy} onClick={()=>void start()}>{busy?<LoaderCircle className="spin" size={16}/>:<>Continue <ArrowRight size={16}/></>}</button></>
       : done || !question ? <><div className="discovery-step">REVIEW <span>YOUR DESIGN INPUTS</span></div><div className="discovery-icon"><Check size={20}/></div><h1>Ready to sketch your system</h1><p className="discovery-lead">I collected {answers.length} decisions. The plan will reflect these choices and call out any remaining assumptions.</p><label className="discovery-label">PROJECT NAME<input value={projectName} onChange={e=>setProjectName(e.target.value)}/></label><div className="answer-review">{answers.map(a=><div key={a.question_id}><b>{a.question_id.replace(/_/g,' ')}</b><span>{Array.isArray(a.answer)?a.answer.join(', '):String(a.answer)}</span></div>)}</div><button className="button button-primary discovery-next" disabled={busy} onClick={()=>void generate()}>{busy?<><LoaderCircle className="spin" size={16}/> Building your architecture…</>:<>Generate architecture <Sparkles size={16}/></>}</button></>

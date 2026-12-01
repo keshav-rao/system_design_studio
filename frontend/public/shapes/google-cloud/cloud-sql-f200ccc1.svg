@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="154px" height="85px" viewBox="0 0 154 85"><defs><symbol id="mx-symbol-1b4go1v" viewBox="0 0 14.65999984741211 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-1b4go1v .mx-symbol-1b4go1v-st0 { fill: var(--mx-r0); }
+#mx-symbol-1b4go1v .mx-symbol-1b4go1v-st1 { fill: var(--mx-r1); }
+#mx-symbol-1b4go1v .mx-symbol-1b4go1v-st2 { fill: var(--mx-r2); }</style>
+	<style>#mx-symbol-1b4go1v .mx-symbol-1b4go1v-D { fill-rule: evenodd; }</style>
+	<path d="M7.33 15.35v-3.01L0 8.44v3.01zm0 4.65v-3.01L0 13.09v3.01z" class="mx-symbol-1b4go1v-st2 mx-symbol-1b4go1v-D"/>
+	<path d="M14.66 8.44l-7.33 3.9v3.01l7.33-3.9zm0 4.65l-7.33 3.9V20l7.33-3.9z" class="mx-symbol-1b4go1v-st1 mx-symbol-1b4go1v-D"/>
+	<path d="M7.33 0v3.01l7.33 3.9V3.9z" class="mx-symbol-1b4go1v-st0 mx-symbol-1b4go1v-D"/>
+	<path d="M0 6.91l7.33-3.9V0L0 3.9z" class="mx-symbol-1b4go1v-D mx-symbol-1b4go1v-st1"/>
+	<path d="M7.33 10.79V7.77L0 3.87v3.02z" class="mx-symbol-1b4go1v-D mx-symbol-1b4go1v-st2"/>
+	<path d="M14.66 3.87l-7.33 3.9v3.02l7.33-3.9z" class="mx-symbol-1b4go1v-D mx-symbol-1b4go1v-st1"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="130" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-1b4go1v" xlink:href="#mx-symbol-1b4go1v" x="25" y="21" width="22" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="69" y="34">Name</text><text x="69" y="48">Cloud SQL</text></g></g></g></g></g></g></g></svg>

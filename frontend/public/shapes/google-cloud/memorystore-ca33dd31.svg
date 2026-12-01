@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="174px" height="85px" viewBox="0 0 174 85"><defs><symbol id="mx-symbol-1w175pp" viewBox="0 0 20 20" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-1w175pp .mx-symbol-1w175pp-st0 { fill: var(--mx-r0); }
+#mx-symbol-1w175pp .mx-symbol-1w175pp-st1 { fill: var(--mx-r1); }
+#mx-symbol-1w175pp .mx-symbol-1w175pp-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-1w175pp-st1" d="M0 1.94h3.33v2.58H0zm0 4.51h3.33v2.58H0zm0 4.52h3.33v2.58H0zm0 4.51h3.33v2.58H0zM16.67 1.94H20v2.58h-3.33zm0 4.51H20v2.58h-3.33zm0 4.52H20v2.58h-3.33zm0 4.51H20v2.58h-3.33z"/>
+	<path class="mx-symbol-1w175pp-st0" d="M16.67 1.94l2.66 2.58h-2.66zm0 4.51l2.66 2.58h-2.66zm0 4.52l2.66 2.58h-2.66zm0 4.51l2.66 2.59h-2.66z" fill-rule="evenodd"/>
+	<path class="mx-symbol-1w175pp-st2" d="M3.33 20h13.34V0H3.33zm6-9H6l4.67-7.74V9H14l-4.67 7.74z" fill-rule="evenodd"/>
+	<path class="mx-symbol-1w175pp-st1" d="M14 9.03h-3.33V0h6v20H9.33v-3.23z" fill-rule="evenodd"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="150" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="150" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-1w175pp" xlink:href="#mx-symbol-1w175pp" x="21" y="21" width="30" height="30"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Memorystore</text></g></g></g></g></g></g></g></svg>

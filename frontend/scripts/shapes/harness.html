@@ -1,0 +1,130 @@
+<!doctype html><meta charset="utf-8"><body><div id="g" style="width:2000px;height:2000px"></div>
+<script>
+var urlParams = { sync: 'manual', offline: '1', stealth: '1' }
+var mxLoadResources = false, mxLoadStylesheets = false, mxBasePath = '/drawio/mxgraph', STENCIL_PATH = '/drawio/stencils',
+  SHAPES_PATH = '/drawio/shapes', IMAGE_PATH = 'images', GRAPH_IMAGE_PATH = '/drawio/img', STYLE_PATH = '/drawio/styles',
+  RESOURCES_PATH = '/drawio/resources', RESOURCE_BASE = '/drawio/resources/dia', DRAWIO_PUBLIC_BUILD = true, EXPORT_URL = null
+var errors = []
+window.onerror = function (m, s, l) { errors.push('load: ' + m + ' ' + s + ':' + l); if (/SyntaxError/.test(m)) fetch('/result', { method: 'POST', body: JSON.stringify({ fatal: m + ' ' + s + ':' + l, errors }) }) }
+</script>
+<script src="/drawio/js/PreConfig.js"></script>
+<script src="/drawio/js/app.min.js"></script>
+<script src="/drawio/js/stencils.min.js"></script>
+<script>
+// Remember which file of the shapes folder registers each shape.
+var owner = {}, current = null, register = mxCellRenderer.registerShape
+mxCellRenderer.registerShape = function (key) {
+  register.apply(this, arguments)
+  if (current) owner[key] = current
+}
+async function run() {
+  for (const f of await (await fetch('/files')).json()) {
+    current = f
+    try { (0, eval)(await (await fetch('/drawio/shapes/' + f)).text()) } catch (e) { errors.push(f + ': ' + e.message) }
+  }
+  current = null
+  mxCellRenderer.registerShape = register
+  mxResources.parse(await (await fetch('/drawio/resources/dia.txt')).text())
+
+  const graph = new Graph(document.getElementById('g'))
+  graph.foldingEnabled = false
+  graph.isHtmlLabel = () => false
+  graph.isWrapping = () => false
+  const entries = []
+  let palette = ''
+  const slot = () => document.createElement('div')
+  const nothing = () => undefined
+  const sb = Object.create(Sidebar.prototype)
+  const attempt = (what, fn) => { try { fn() } catch (e) { errors.push(what + ' ' + palette + ': ' + e.message) } return slot() }
+  Object.assign(sb, {
+    graph, editorUi: { editor: { graph } }, container: slot(), palettes: {}, taglist: {}, shapetags: {},
+    addEntry: (tags, fn) => () => attempt('entry', () => fn.call(sb)),
+    createItem: (cells, title) => { entries.push({ cells: cells || [], title: title || '', palette }); return slot() },
+    addPaletteFunctions: (id, t, x, fns) => { palette = t || id; fns.forEach(fn => attempt('palette', () => fn(slot()))); return slot() },
+    addPalette: (id, t, x, init) => { palette = t || id; return attempt('palette', () => init(slot(), slot())) },
+    getTagsForStencil: () => [],
+  })
+  for (const k of ['setDeferredPaletteSize', 'setCurrentSearchEntryLibrary', 'setPickerShapes', 'addImagePalette', 'addSearchPalette',
+    'addStencilPalette', 'addCustomEntries', 'showEntries', 'appendChild']) sb[k] = nothing
+
+  const called = new Set(), fixed = new Set(['addSearchPalette', 'addPalette', 'addStencilPalette', 'addImagePalette', 'addFilePalette'])
+  const paletteMethods = []
+  for (const k in Sidebar.prototype) {
+    if (!/^add.+Palettes?$/.test(k) || fixed.has(k)) continue
+    paletteMethods.push(k)
+    sb[k] = function () { if (!called.has(k)) { called.add(k); attempt(k, () => Sidebar.prototype[k].apply(sb, arguments)) } return slot() }
+  }
+  attempt('initPalettes', () => Sidebar.prototype.initPalettes.call(sb))
+  // Palettes outside the default menu; parents call their own sub-palettes.
+  for (const k of ['addCloudflarePalette', 'addGoogleCloudPlatformCardsPalette', 'addAWSPalette']) if (!called.has(k)) sb[k]()
+  const uncalled = paletteMethods.filter(k => !called.has(k))
+
+  const text = v => {
+    if (v == null) return ''
+    if (typeof v !== 'string') v = v.getAttribute ? v.getAttribute('label') || '' : ''
+    const html = v.replace(/<br\s*\/?>|<\/(div|p|li|tr|h\d)>|<hr[^>]*>/gi, '\n')
+    return new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\n{2,}/g, '\n').trim()
+  }
+  const shapesIn = c => [(/(?:^|;)shape=([^;]+)/.exec(c.style || '') || [])[1], ...(c.children || []).flatMap(shapesIn)].filter(Boolean)
+  // HTML labels cannot survive in an <img>; draw them as SVG text instead.
+  const plain = c => {
+    const room = Math.max(6, Math.floor(((c.geometry && c.geometry.width) || 120) / 6.2))
+    const wraps = /whiteSpace=wrap/.test(c.style || '') && !c.edge
+    c.value = !wraps ? text(c.value) : text(c.value).split('\n').map(row => row.split(' ').reduce((rows, w) => {
+      const last = rows[rows.length - 1]
+      if (last !== undefined && (last + ' ' + w).length <= room) rows[rows.length - 1] = last + ' ' + w
+      else rows.push(w)
+      return rows
+    }, []).join('\n')).join('\n')
+    c.style = (c.style || '').replace(/(^|;)html=1/g, '$1html=0')
+      .replace(/(^|;)whiteSpace=wrap/g, '$1whiteSpace=nowrap').replace(/(^|;)overflow=[^;]*/g, '').replace(/(^|;)fontFamily=[^;]*/g, '')
+    ;(c.children || []).forEach(plain)
+  }
+  const draw = cells => {
+    graph.model.clear()
+    graph.addCells(cells)
+    graph.clearSelection()
+    const svg = graph.getSvg(null, 1, 2, false, null, true, null, null, null, null, null, 'light')
+    svg.querySelectorAll('title,script').forEach(n => n.remove())
+    return {
+      svg: new XMLSerializer().serializeToString(svg), w: parseFloat(svg.getAttribute('width')), h: parseFloat(svg.getAttribute('height')),
+      n: svg.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,text,image,line').length,
+    }
+  }
+  const used = new Set(), out = []
+  for (const e of entries) {
+    const names = e.cells.flatMap(shapesIn)
+    const hit = names.find(n => owner[n])
+    if (!hit) continue
+    used.add(hit)
+    try {
+      const cells = graph.cloneCells(e.cells)
+      const describe = c => [c.style, text(c.value), c.geometry && [c.geometry.x, c.geometry.y, c.geometry.width, c.geometry.height], (c.children || []).map(describe)]
+      const key = JSON.stringify(cells.map(describe))
+      cells.forEach(plain)
+      out.push({ file: owner[hit], shape: hit, title: text(e.title), palette: text(e.palette), key, src: 'palette', ...draw(cells) })
+    } catch (x) { errors.push('draw ' + hit + ': ' + x.message) }
+  }
+  // Registered in the folder but offered by no palette: draw with default colours.
+  for (const n in owner) {
+    if (used.has(n)) continue
+    try {
+      const c = new mxCell('', new mxGeometry(0, 0, 100, 80), 'shape=' + n + ';html=0;')
+      c.vertex = true
+      let r = draw([c])
+      if (!r.n) { // Some shapes are connectors and only draw along a line.
+        const line = new mxCell('', new mxGeometry(0, 0, 120, 0), 'shape=' + n + ';html=0;')
+        line.edge = true
+        line.geometry.relative = true
+        line.geometry.setTerminalPoint(new mxPoint(0, 40), true)
+        line.geometry.setTerminalPoint(new mxPoint(120, 40), false)
+        const asLine = draw([line])
+        if (/<(path|polygon|ellipse)\b(?![^>]*stroke="none"[^>]*fill="none")/.test(asLine.svg) && /(Edge|Arrow)/i.test(n)) r = asLine
+      }
+      out.push({ file: owner[n], shape: n, title: n.split('.').pop(), palette: '', key: n, src: 'default', ...r })
+    } catch (x) { errors.push('default ' + n + ': ' + x.message) }
+  }
+  return { out, owner, registered: Object.keys(owner).length, entries: entries.length, uncalled, errors }
+}
+run().catch(e => ({ fatal: String(e.stack), errors })).then(r => fetch('/result', { method: 'POST', body: JSON.stringify(r) }))
+</script>

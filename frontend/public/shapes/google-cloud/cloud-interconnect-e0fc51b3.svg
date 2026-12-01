@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="204px" height="85px" viewBox="0 0 204 85"><defs><symbol id="mx-symbol-16jf0p2" viewBox="0 0 20 18" preserveAspectRatio="none" fill-rule="evenodd">
+	<style type="text/css">#mx-symbol-16jf0p2 .mx-symbol-16jf0p2-st0 { fill: var(--mx-r0); }
+#mx-symbol-16jf0p2 .mx-symbol-16jf0p2-st1 { fill: var(--mx-r1); }
+#mx-symbol-16jf0p2 .mx-symbol-16jf0p2-st2 { fill: var(--mx-r2); }</style>
+	<path class="mx-symbol-16jf0p2-st0" d="M4 8H0v2h4z"/>
+	<path class="mx-symbol-16jf0p2-st2" d="M3 4h10v10H3z"/>
+	<path class="mx-symbol-16jf0p2-st0" d="M20 8h-4.67v2H20z"/>
+	<path class="mx-symbol-16jf0p2-st1" d="M15 2v14H6v2h11v-2V2 0H6v2zM8 4h5v10H8z"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="180" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="180" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-16jf0p2" xlink:href="#mx-symbol-16jf0p2" x="21" y="22.5" width="30" height="27"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">Cloud Interconnect</text></g></g></g></g></g></g></g></svg>

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -7,8 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import AsyncSessionLocal, engine
 from app.core.redis import close_redis
+from app.services.pricing import sync as pricing_sync
 
 # Structured logging
 logging.basicConfig(
@@ -21,9 +23,16 @@ logger = logging.getLogger("system_design_studio")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting up %s (env=%s)...", settings.APP_NAME, settings.ENVIRONMENT)
+    prices: asyncio.Task[None] | None = None
+    if settings.PRICE_SYNC_ENABLED:
+        prices = asyncio.create_task(pricing_sync.keep_fresh(AsyncSessionLocal))
     try:
         yield
     finally:
+        if prices:
+            prices.cancel()
+            await asyncio.gather(prices, return_exceptions=True)
+            await pricing_sync.stop()
         await close_redis()
         await engine.dispose()
         logger.info("Shut down %s", settings.APP_NAME)

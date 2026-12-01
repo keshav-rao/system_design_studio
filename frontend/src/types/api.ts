@@ -126,7 +126,19 @@ export interface ProjectResponse {
   updated_at: string
   status?: 'interviewing' | 'planning' | 'designed'
   versions_count: number
+  has_canvas?: boolean
+  canvas_saved_at?: string | null
 }
+
+export interface CanvasSave {
+  name: string
+  document: { nodes: unknown[]; edges: unknown[] }
+  base_revision?: number | null
+  design_version?: number | null
+}
+
+export interface CanvasSaved { project_id: string; name: string; revision: number; updated_at: string }
+export interface CanvasResponse extends CanvasSaved { design_version: number | null; document: unknown }
 
 export interface PlanRequest {
   app_description: string

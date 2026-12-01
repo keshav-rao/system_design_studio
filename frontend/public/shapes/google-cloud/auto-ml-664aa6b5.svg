@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="144px" height="85px" viewBox="0 0 144 85"><defs><symbol id="mx-symbol-q4gtmq" viewBox="0 0 20 18" preserveAspectRatio="none">
+	<style type="text/css">#mx-symbol-q4gtmq .mx-symbol-q4gtmq-st0 { fill: var(--mx-r0); }
+#mx-symbol-q4gtmq .mx-symbol-q4gtmq-st1 { fill: var(--mx-r1); fill-opacity: 0.8; }
+#mx-symbol-q4gtmq .mx-symbol-q4gtmq-st2 { fill: var(--mx-r2); fill-opacity: 0.6; }</style>
+	<path class="mx-symbol-q4gtmq-st0" d="M9.17 5.14l1.66-2.57L9.15 0H5L0 8.58l2.5 5.14 5-8.58z"/>
+	<path class="mx-symbol-q4gtmq-st1" d="M14.17 5.14l1.66-2.57L14.17 0h-3.34l1.67 2.57-1.67 2.57z"/>
+	<path class="mx-symbol-q4gtmq-st2" d="M10.83 12.86l-1.66 2.57L10.85 18H15l5-8.58-2.5-5.14-5 8.58z"/>
+	<path class="mx-symbol-q4gtmq-st1" d="M9.17 12.86H5.83l-1.66 2.57L5.83 18h3.34L7.5 15.43z"/>
+</symbol></defs><g><g><g><g><g transform="translate(0.5,0.5)" style="filter: drop-shadow(rgba(0, 0, 0, 0.25) 2px 3px 2px)"><rect x="14" y="14" width="120" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/><rect x="6" y="6" width="120" height="60" rx="1" ry="1" fill="#ffffff" stroke="#dddddd" style="fill: rgb(255, 255, 255);stroke: rgb(221, 221, 221)"/></g><g><g><use style="--mx-r0: rgb(66, 133, 244);--mx-r1: rgb(102, 157, 246);--mx-r2: rgb(174, 203, 250)" href="#mx-symbol-q4gtmq" xlink:href="#mx-symbol-q4gtmq" x="21" y="23.85" width="30" height="24.3"/></g><g><g fill="#999999" font-family="Helvetica" text-anchor="start" font-size="12px" style="fill: rgb(153, 153, 153)"><text x="73" y="34">Name</text><text x="73" y="48">AutoML</text></g></g></g></g></g></g></g></svg>
