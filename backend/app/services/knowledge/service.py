@@ -264,6 +264,10 @@ class KnowledgeService:
         files are re-chunked and re-indexed.
         """
         default_root = Path(settings.RAG_CORPUS_PATH)
+        if not default_root.is_dir():
+            repo_corpus = Path(__file__).resolve().parents[4] / "rag_knowledge_base"
+            if repo_corpus.is_dir():
+                default_root = repo_corpus
         root = root or default_root
         if not root.is_dir():
             raise FileNotFoundError(f"RAG corpus not found at {root.resolve()}")

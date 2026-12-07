@@ -2,7 +2,7 @@
   "corpus_name": "system_design_studio_rag_knowledge_base",
   "version": "1.0",
   "created_at": "2026-10-14",
-  "total_documents": 28,
+  "total_documents": 45,
   "collections": [
     "01_fundamentals",
     "02_cloud_frameworks",
@@ -10,7 +10,8 @@
     "04_reference_architectures",
     "05_performance_and_load_testing",
     "06_cost_and_capacity_models",
-    "07_architecture_decision_records"
+    "07_architecture_decision_records",
+    "system-design-primer"
   ],
   "documents": [
     {
@@ -432,6 +433,126 @@
       "version": "1.0",
       "licence": "CC-BY-4.0",
       "last_verified": "2026-10-14"
+    },
+    {
+      "path": "system-design-primer/README.md",
+      "topic": "system_design_primer_core",
+      "component": "distributed_systems",
+      "decision_type": "pattern_design",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/LICENSE.txt",
+      "topic": "system_design_primer_license",
+      "component": "distributed_systems",
+      "decision_type": "pattern_design",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer/blob/master/LICENSE.txt",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/mint/README.md",
+      "topic": "reference_architecture_mint",
+      "component": "personal_finance_system",
+      "decision_type": "reference_architecture",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/mint",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/pastebin/README.md",
+      "topic": "reference_architecture_pastebin",
+      "component": "url_shortener_and_pastebin",
+      "decision_type": "reference_architecture",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/pastebin",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/query_cache/README.md",
+      "topic": "caching_and_query_cache",
+      "component": "cache_layer",
+      "decision_type": "pattern_design",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/query_cache",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/sales_rank/README.md",
+      "topic": "reference_architecture_sales_rank",
+      "component": "analytics_and_ranking",
+      "decision_type": "reference_architecture",
+      "content_type": "reference_architecture",
+      "cloud_provider": "aws",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/sales_rank",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/scaling_aws/README.md",
+      "topic": "scaling_horizontal_vertical_aws",
+      "component": "compute_and_storage",
+      "decision_type": "capacity_planning",
+      "content_type": "reference_architecture",
+      "cloud_provider": "aws",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/scaling_aws",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/social_graph/README.md",
+      "topic": "reference_architecture_social_graph",
+      "component": "social_graph",
+      "decision_type": "reference_architecture",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/social_graph",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/twitter/README.md",
+      "topic": "reference_architecture_twitter",
+      "component": "social_timeline_and_search",
+      "decision_type": "reference_architecture",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/twitter",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
+    },
+    {
+      "path": "system-design-primer/solutions/system_design/web_crawler/README.md",
+      "topic": "reference_architecture_web_crawler",
+      "component": "distributed_crawler",
+      "decision_type": "reference_architecture",
+      "content_type": "reference_architecture",
+      "cloud_provider": "provider_neutral",
+      "source_url": "https://github.com/donnemartin/system-design-primer/tree/master/solutions/system_design/web_crawler",
+      "version": "1.0",
+      "licence": "CC-BY-4.0",
+      "last_verified": "2026-12-06"
     }
   ]
 }

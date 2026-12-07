@@ -1,3 +1,10 @@
+from app.schemas.advisor import (
+    AdvisorAskRequest,
+    AdvisorAskResponse,
+    AdvisorMemoryEntryResponse,
+    AdvisorMemoryResponse,
+    AdvisorRecommendation,
+)
 from app.schemas.architecture_ir import (
     ArchitectureIR,
     ArchitectureLayer,
@@ -82,6 +89,11 @@ from app.schemas.validator import (
 )
 
 __all__ = [
+    "AdvisorAskRequest",
+    "AdvisorAskResponse",
+    "AdvisorMemoryEntryResponse",
+    "AdvisorMemoryResponse",
+    "AdvisorRecommendation",
     "AlternativeConsidered",
     "ArchitectureDecisionRecord",
     "ArchitectureIR",

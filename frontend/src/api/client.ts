@@ -33,6 +33,9 @@ import type {
   ArchitectureCapacityReport,
   ArchitectureCostReport,
   CloudProvider,
+  AdvisorAskRequest,
+  AdvisorAskResponse,
+  AdvisorMemoryResponse,
 } from '../types/api'
 import type { CostReport } from '../cost/model'
 import type { ComponentItem, ComponentListResponse } from '../types/catalog'
@@ -139,6 +142,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(req ?? {}),
     }),
+
+  // Context-aware RAG Advisor & Project Memory
+  askAdvisor: (projectId: string, body: AdvisorAskRequest) =>
+    request<AdvisorAskResponse>(`/projects/${projectId}/ask`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  getProjectMemory: (projectId: string) =>
+    request<AdvisorMemoryResponse>(`/projects/${projectId}/memory`),
+
+  clearProjectMemory: (projectId: string) =>
+    request<{ deleted: number }>(`/projects/${projectId}/memory`, { method: 'DELETE' }),
 }
 
 export type { ComponentItem }

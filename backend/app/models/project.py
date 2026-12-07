@@ -67,6 +67,11 @@ class Project(Base):
     requirements: Mapped[list["Requirement"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
+    memory_entries: Mapped[list["ProjectMemoryEntry"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="ProjectMemoryEntry.created_at",
+    )
 
 
 class ProjectCanvas(Base):
@@ -281,3 +286,31 @@ class ValidationIssueRecord(Base):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     design: Mapped[Design] = relationship(back_populates="issues")
+
+
+class ProjectMemoryEntry(Base):
+    """Persistent RAG-backed architectural query memory for a project."""
+
+    __tablename__ = "project_memory_entries"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    query: Mapped[str] = mapped_column(Text, nullable=False)
+    intent: Mapped[str] = mapped_column(String(120), nullable=False, default="general")
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    context_snapshot: Mapped[dict[str, Any]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    recommendations: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONType, nullable=False, default=list
+    )
+    citations: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONType, nullable=False, default=list
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+    project: Mapped[Project] = relationship(back_populates="memory_entries")

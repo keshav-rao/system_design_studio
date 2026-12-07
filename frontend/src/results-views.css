@@ -13,3 +13,26 @@
 .connection-register article b{font-size:10px;color:#dce8ee}
 .connection-register article span{font-size:10px;line-height:1.55;color:#9eb4c0}
 .connection-register article small{font-size:9px;color:#65c6ad}
+.advisor-panel{display:grid;gap:16px}
+.advisor-context{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid #2b4554;border-radius:10px;background:#0c1a24}
+.advisor-context svg{color:#65c6ad;flex:none}
+.advisor-context>div{flex:1;display:grid;gap:4px}
+.advisor-context b{font-size:12px;color:#e4eff4}
+.advisor-context span{font-size:11px;line-height:1.5;color:#9eb4c0}
+.advisor-starters{display:flex;flex-wrap:wrap;gap:8px}
+.advisor-chip{border:1px solid #2c4352;border-radius:999px;background:#101f29;color:#b9d4df;padding:6px 12px;font-size:11px;cursor:pointer;text-align:left}
+.advisor-chip:hover:not(:disabled){border-color:#53bfa3;color:#eff7fa}
+.advisor-form{display:flex;gap:10px}
+.advisor-form input{flex:1;border:1px solid #304756;border-radius:8px;background:#0a1720;color:#ecf3f7;padding:10px 12px;font-size:12px}
+.advisor-form input:focus{outline:2px solid #49b89b;outline-offset:-1px}
+.advisor-empty{padding:18px;border:1px dashed #2b4250;border-radius:10px;color:#95aab6;font-size:12px;line-height:1.6}
+.advisor-thread{display:grid;gap:16px}
+.advisor-turn{display:grid;gap:12px;padding:16px;border:1px solid #263b47;border-radius:10px;background:#0d1a23}
+.advisor-question h3{margin:4px 0 0;font-size:14px;color:#ecf4f8}
+.advisor-recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.advisor-rec-card{display:grid;gap:8px;padding:14px;border:1px solid #2c4554;border-radius:9px;background:#10212c;align-content:start}
+.advisor-rec-topic{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#65c6ad}
+.advisor-rec-card b{font-size:13px;color:#e7f2f6;line-height:1.4}
+.advisor-rec-card p{margin:0;font-size:11px;line-height:1.6;color:#b8c8d2}
+.advisor-rec-card ul{margin:0;padding-left:16px;display:grid;gap:5px;font-size:11px;line-height:1.55;color:#9bb0bc}
+.advisor-rec-card small{font-size:10px;line-height:1.5;color:#8aa2b0;border-top:1px solid #223542;padding-top:8px}

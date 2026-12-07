@@ -1,87 +1,299 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1480" viewBox="0 0 1800 1480" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1860" height="1680" viewBox="0 0 1860 1680" role="img" aria-labelledby="title desc">
   <title id="title">System Design Studio current system architecture — version 2</title>
-  <desc id="desc">End-to-end product and backend workflow: adaptive project discovery, FastAPI orchestration, evidence-grounded LangGraph architecture generation, persisted design versions, results, and editable canvas handoff.</desc>
+  <desc id="desc">Updated V2 architecture reflecting the current codebase: adaptive discovery with platform choices, FastAPI endpoints, LangGraph IR planning with 16 deterministic checks, ELK diagram engine with draw.io shapes, editable schema board and operation flows, revision-locked saved canvases, daily AWS/Azure/GCP/ECB live cost intelligence, and agent build zip export.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#69d7b8"/></marker>
     <marker id="arrowGold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f1bd5b"/></marker>
     <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#71958a"/></marker>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#00120e" flood-opacity=".35"/></filter>
     <style>
-      text{font-family:Inter,Segoe UI,Arial,sans-serif;fill:#e9f5f0}.title{font-size:34px;font-weight:750;letter-spacing:-.5px}.subtitle{font-size:16px;fill:#adc8be}.section{font-size:15px;font-weight:750;letter-spacing:1.1px;fill:#80d5bd}.label{font-size:18px;font-weight:700}.body{font-size:14px;fill:#c5dbd3}.small{font-size:12px;fill:#a7c4b9}.tiny{font-size:11px;fill:#a7c4b9}.panel{fill:#0c2d26;stroke:#245b4e;stroke-width:1.5}.card{fill:#143b31;stroke:#55b99e;stroke-width:1.5}.blue{fill:#172f40;stroke:#6fa8d6;stroke-width:1.5}.ai{fill:#282f22;stroke:#bda459;stroke-width:1.5}.store{fill:#203b38;stroke:#62b8a1;stroke-width:1.5}.output{fill:#392f1a;stroke:#d4a942;stroke-width:1.5}.flow{fill:none;stroke:#69d7b8;stroke-width:2;marker-end:url(#arrow)}.flow-muted{fill:none;stroke:#71958a;stroke-width:1.7;marker-end:url(#arrowMuted)}.flow-dash{fill:none;stroke:#71958a;stroke-width:1.6;stroke-dasharray:7 6;marker-end:url(#arrowMuted)}.flow-gold{fill:none;stroke:#f1bd5b;stroke-width:2.2;marker-end:url(#arrowGold)}.pill{fill:#20483c;stroke:#39715e;stroke-width:1}.pillText{font-size:11px;font-weight:700;fill:#a9e7d4;letter-spacing:.3px}
+      text{font-family:Inter,Segoe UI,Arial,sans-serif;fill:#e9f5f0}
+      .title{font-size:33px;font-weight:750;letter-spacing:-.5px}
+      .subtitle{font-size:15px;fill:#adc8be}
+      .section{font-size:14px;font-weight:750;letter-spacing:1.1px;fill:#80d5bd}
+      .label{font-size:17px;font-weight:700}
+      .body{font-size:13.5px;fill:#c5dbd3}
+      .small{font-size:12px;fill:#a7c4b9}
+      .tiny{font-size:11px;fill:#a7c4b9}
+      .panel{fill:#0c2d26;stroke:#245b4e;stroke-width:1.5}
+      .card{fill:#143b31;stroke:#55b99e;stroke-width:1.5}
+      .blue{fill:#172f40;stroke:#6fa8d6;stroke-width:1.5}
+      .ai{fill:#282f22;stroke:#bda459;stroke-width:1.5}
+      .store{fill:#203b38;stroke:#62b8a1;stroke-width:1.5}
+      .output{fill:#392f1a;stroke:#d4a942;stroke-width:1.5}
+      .flow{fill:none;stroke:#69d7b8;stroke-width:2;marker-end:url(#arrow)}
+      .flow-muted{fill:none;stroke:#71958a;stroke-width:1.7;marker-end:url(#arrowMuted)}
+      .flow-dash{fill:none;stroke:#71958a;stroke-width:1.6;stroke-dasharray:7 6;marker-end:url(#arrowMuted)}
+      .flow-gold{fill:none;stroke:#f1bd5b;stroke-width:2.2;marker-end:url(#arrowGold)}
+      .pill{fill:#20483c;stroke:#39715e;stroke-width:1}
+      .pillText{font-size:11px;font-weight:700;fill:#a9e7d4;letter-spacing:.35px}
     </style>
   </defs>
-  <rect width="1800" height="1480" fill="#071b17"/>
-  <rect x="24" y="24" width="1752" height="1432" rx="22" fill="#0a241f" stroke="#245b4e" stroke-width="2"/>
+
+  <rect width="1860" height="1680" fill="#071b17"/>
+  <rect x="24" y="24" width="1812" height="1632" rx="22" fill="#0a241f" stroke="#245b4e" stroke-width="2"/>
+
+  <!-- HEADER -->
   <text x="64" y="78" class="title">System Design Studio · Current system architecture</text>
-  <text x="64" y="108" class="subtitle">Version 2 · adaptive discovery → evidence-grounded architecture plan → editable, versioned design</text>
-  <rect x="1510" y="48" width="218" height="38" rx="19" class="pill"/><text x="1619" y="72" text-anchor="middle" class="pillText">V2 · PRODUCT + BACKEND FLOW</text>
+  <text x="64" y="108" class="subtitle">Version 2 · adaptive discovery &amp; platform choices → LangGraph IR &amp; validation → ELK results, schema board, saved canvases, live pricing &amp; agent zip</text>
+  <rect x="1556" y="48" width="240" height="38" rx="19" class="pill"/>
+  <text x="1676" y="72" text-anchor="middle" class="pillText">V2 · FULL PLATFORM FLOW</text>
 
-  <text x="64" y="151" class="section">USER JOURNEY</text>
+  <!-- 1. USER JOURNEY -->
+  <text x="64" y="151" class="section">1 · USER JOURNEY</text>
   <g filter="url(#shadow)">
-    <rect x="64" y="169" width="290" height="96" rx="14" class="card"/><text x="84" y="200" class="label">1 · Start sketching</text><text x="84" y="226" class="body">Create a system design request</text><text x="84" y="247" class="small">Home → discovery flow</text>
-    <rect x="404" y="169" width="290" height="96" rx="14" class="card"/><text x="424" y="200" class="label">2 · Adaptive questions</text><text x="424" y="226" class="body">One selective MCQ at a time</text><text x="424" y="247" class="small">Answers shape the next question</text>
-    <rect x="744" y="169" width="290" height="96" rx="14" class="blue"/><text x="764" y="200" class="label">3 · Confirm project brief</text><text x="764" y="226" class="body">Goals, scale, constraints, choices</text><text x="764" y="247" class="small">Assumptions remain visible</text>
-    <rect x="1084" y="169" width="290" height="96" rx="14" class="ai"/><text x="1104" y="200" class="label">4 · Generate architecture</text><text x="1104" y="226" class="body">Plan from the confirmed brief</text><text x="1104" y="247" class="small">Creates a new design version</text>
-    <rect x="1424" y="169" width="310" height="96" rx="14" class="output"/><text x="1444" y="200" class="label">5 · Explore or edit</text><text x="1444" y="226" class="body">Results ↔ editable canvas</text><text x="1444" y="247" class="small">Same generated design data</text>
+    <rect x="64" y="169" width="306" height="102" rx="14" class="card"/>
+    <text x="84" y="200" class="label">1 · Start or reopen</text>
+    <text x="84" y="226" class="body">Home, Examples, or My projects</text>
+    <text x="84" y="250" class="small">Routes: / · /library · /projects</text>
+
+    <rect x="410" y="169" width="306" height="102" rx="14" class="card"/>
+    <text x="430" y="200" class="label">2 · Adaptive discovery</text>
+    <text x="430" y="226" class="body">NFRs + 6 platform/vendor MCQs</text>
+    <text x="430" y="250" class="small">Cloud, DB, broker, hosting · /discover</text>
+
+    <rect x="756" y="169" width="306" height="102" rx="14" class="ai"/>
+    <text x="776" y="200" class="label">3 · Generate design</text>
+    <text x="776" y="226" class="body">LangGraph + RAG + catalog IR</text>
+    <text x="776" y="250" class="small">Immutable version + ADRs + checks</text>
+
+    <rect x="1102" y="169" width="306" height="102" rx="14" class="blue"/>
+    <text x="1122" y="200" class="label">4 · Explore 10 views</text>
+    <text x="1122" y="226" class="body">ELK HLD, Schema, Flows, Cost</text>
+    <text x="1122" y="250" class="small">/results · Sources · Agent · Deploy</text>
+
+    <rect x="1448" y="169" width="348" height="102" rx="14" class="output"/>
+    <text x="1468" y="200" class="label">5 · Edit, save &amp; export</text>
+    <text x="1468" y="226" class="body">Canvas + Schema board + 409 lock</text>
+    <text x="1468" y="250" class="small">/canvas · SQL · JSON · PNG · Agent .zip</text>
   </g>
-  <path d="M354 217H396" class="flow"/><path d="M694 217H736" class="flow"/><path d="M1034 217H1076" class="flow"/><path d="M1374 217H1416" class="flow-gold"/>
+  <path d="M370 220H402" class="flow"/>
+  <path d="M716 220H748" class="flow"/>
+  <path d="M1062 220H1094" class="flow"/>
+  <path d="M1408 220H1440" class="flow-gold"/>
 
-  <text x="64" y="316" class="section">APPLICATION AND GENERATION PATH</text>
-  <rect x="52" y="333" width="427" height="488" rx="18" class="panel"/>
-  <text x="76" y="369" class="section">WEB CLIENT · REACT + TYPESCRIPT + VITE</text>
-  <rect x="76" y="389" width="379" height="130" rx="13" class="card"/>
-  <text x="96" y="420" class="label">Routes and screens</text>
-  <text x="96" y="449" class="body">/  Home and project entry</text><text x="96" y="474" class="body">/discovery  Adaptive question flow</text><text x="96" y="499" class="body">/results  Architecture, details, flows,</text><text x="96" y="517" class="body">deployment, approaches, and sources</text>
-  <rect x="76" y="540" width="379" height="111" rx="13" class="blue"/>
-  <text x="96" y="571" class="label">Canvas editor</text><text x="96" y="598" class="body">React Flow nodes, edges, catalog</text><text x="96" y="622" class="body">JSON / PNG export and local editing</text>
-  <rect x="76" y="672" width="379" height="119" rx="13" class="blue"/>
-  <text x="96" y="703" class="label">Design handoff + browser state</text><text x="96" y="730" class="body">Results action maps latest API design → canvas</text><text x="96" y="754" class="body">localStorage restores in-progress editor state</text><text x="96" y="778" class="small">PostgreSQL remains the source for saved versions</text>
+  <!-- 2. APPLICATION, ENGINE, AND API PATH -->
+  <text x="64" y="316" class="section">2 · WEB CLIENT, FASTAPI ROUTERS, AND LANGGRAPH ENGINE</text>
 
-  <rect x="507" y="333" width="444" height="488" rx="18" class="panel"/>
-  <text x="531" y="369" class="section">API · PYTHON + FASTAPI</text>
-  <rect x="531" y="389" width="396" height="97" rx="13" class="blue"/><text x="551" y="420" class="label">Discovery and project endpoints</text><text x="551" y="448" class="body">POST /projects/discovery · next question</text><text x="551" y="472" class="body">Persist answers, brief, and project scope</text>
-  <rect x="531" y="505" width="396" height="105" rx="13" class="blue"/><text x="551" y="536" class="label">Plan and version endpoints</text><text x="551" y="564" class="body">POST /projects/{id}/plan · run generation</text><text x="551" y="588" class="body">GET latest design · details · sources · exports</text>
-  <rect x="531" y="629" width="396" height="162" rx="13" class="card"/><text x="551" y="660" class="label">API responsibilities</text><text x="551" y="688" class="body">Validate requests and project ownership</text><text x="551" y="713" class="body">Call discovery / planning services</text><text x="551" y="738" class="body">Serialize versioned design responses</text><text x="551" y="763" class="body">Return typed errors; retain generation status</text>
+  <!-- LEFT PANEL: WEB CLIENT -->
+  <rect x="52" y="333" width="530" height="560" rx="18" class="panel"/>
+  <text x="76" y="366" class="section">WEB CLIENT · REACT + VITE + @XYFLOW/REACT</text>
 
-  <rect x="979" y="333" width="755" height="488" rx="18" class="panel"/>
-  <text x="1003" y="369" class="section">LANGGRAPH ARCHITECTURE PLANNER · SHARED PROJECT CONTEXT</text>
-  <rect x="1003" y="389" width="214" height="91" rx="12" class="ai"/><text x="1021" y="420" class="label">1 · Normalize</text><text x="1021" y="447" class="body">Brief + decisions</text><text x="1021" y="467" class="small">resolve assumptions</text>
-  <rect x="1242" y="389" width="214" height="91" rx="12" class="ai"/><text x="1260" y="420" class="label">2 · Retrieve evidence</text><text x="1260" y="447" class="body">RAG references</text><text x="1260" y="467" class="small">source IDs / citations</text>
-  <rect x="1481" y="389" width="229" height="91" rx="12" class="ai"/><text x="1499" y="420" class="label">3 · Ground catalog</text><text x="1499" y="447" class="body">Known components</text><text x="1499" y="467" class="small">stable IDs / capabilities</text>
-  <path d="M1217 434H1234" class="flow-muted"/><path d="M1456 434H1473" class="flow-muted"/>
-  <rect x="1003" y="508" width="214" height="91" rx="12" class="ai"/><text x="1021" y="539" class="label">4 · Generate</text><text x="1021" y="566" class="body">Configured LLM provider</text><text x="1021" y="586" class="small">provider/model aware</text>
-  <rect x="1242" y="508" width="214" height="91" rx="12" class="ai"/><text x="1260" y="539" class="label">5 · Parse and repair</text><text x="1260" y="566" class="body">Structured architecture IR</text><text x="1260" y="586" class="small">retry invalid component IDs</text>
-  <rect x="1481" y="508" width="229" height="91" rx="12" class="ai"/><text x="1499" y="539" class="label">6 · Validate</text><text x="1499" y="566" class="body">Connections, risks, gaps</text><text x="1499" y="586" class="small">findings attached to output</text>
-  <path d="M1595 480V495H1110V500" class="flow-muted"/><path d="M1217 553H1234" class="flow-muted"/><path d="M1456 553H1473" class="flow-muted"/>
-  <rect x="1003" y="628" width="707" height="163" rx="13" class="card"/><text x="1023" y="660" class="label">Persist one immutable design version</text><text x="1023" y="691" class="body">Architecture graph · component catalogue references · connection labels</text><text x="1023" y="718" class="body">ADRs / trade-offs · request flows · deployment · assumptions</text><text x="1023" y="745" class="body">Validation report · evidence references · provider/model metadata</text><text x="1023" y="773" class="small">API returns this same version to results and maps it into the editable canvas</text>
-  <path d="M1595 599V616H1356V620" class="flow"/>
+  <rect x="76" y="384" width="482" height="150" rx="13" class="card"/>
+  <text x="96" y="414" class="label">Routes &amp; 10-tab results workspace</text>
+  <text x="96" y="440" class="body">/  Landing · /library  Templates · /projects  MyProjects</text>
+  <text x="96" y="463" class="body">/discover  DiscoveryFlow (NFRs + platform_service choices)</text>
+  <text x="96" y="486" class="body">/results  Business, Technical HLD, Data &amp; contracts, Flows,</text>
+  <text x="96" y="509" class="body">Details, Deployment, Approaches, Approx. cost, Sources, Agent</text>
 
-  <path d="M694 217V298H730V324" class="flow-muted"/>
-  <path d="M1170 265V300H750V381" class="flow-muted"/>
-  <path d="M1350 791V842" class="flow"/>
+  <rect x="76" y="550" width="482" height="168" rx="13" class="blue"/>
+  <text x="96" y="580" class="label">Shared ELK diagram, schema &amp; agent engines</text>
+  <text x="96" y="606" class="body">src/diagram/  ELK layout, SVG/PNG + 5,400+ draw.io shapes</text>
+  <text x="96" y="629" class="body">src/schema/   Tables, DDL, events, APIs, contract flows &amp; why</text>
+  <text x="96" y="652" class="body">Schema board below canvas + BoxEditor (saved in view.edits)</text>
+  <text x="96" y="675" class="body">src/agent/    Client-side AGENTS.md + specs + diagrams .zip</text>
+  <text x="96" y="698" class="small">src/cost/     CostPanel, per-node tags &amp; sheet (view.cost)</text>
 
-  <text x="64" y="870" class="section">PERSISTENCE, KNOWLEDGE, AND PROVIDER INTEGRATIONS</text>
-  <rect x="52" y="889" width="1682" height="250" rx="18" class="panel"/>
-  <rect x="76" y="916" width="395" height="190" rx="14" class="store"/><text x="98" y="949" class="section">TRANSACTIONAL SOURCE OF TRUTH</text><text x="98" y="980" class="label">PostgreSQL · SQLAlchemy</text><text x="98" y="1010" class="body">Projects · discovery answers · requirements</text><text x="98" y="1037" class="body">Immutable design versions · generation status</text><text x="98" y="1064" class="body">Catalog and project ownership records</text><text x="98" y="1091" class="small">Saved project state and generated artifacts</text>
-  <rect x="496" y="916" width="364" height="190" rx="14" class="store"/><text x="518" y="949" class="section">RETRIEVAL KNOWLEDGE</text><text x="518" y="980" class="label">Qdrant · vector evidence</text><text x="518" y="1010" class="body">Architecture references and design patterns</text><text x="518" y="1037" class="body">Retrieved context feeds planner grounding</text><text x="518" y="1064" class="body">Citations retain source metadata</text><text x="518" y="1091" class="small">Local / offline fallback when vector service is absent</text>
-  <rect x="885" y="916" width="364" height="190" rx="14" class="store"/><text x="907" y="949" class="section">CACHE · OPTIONAL</text><text x="907" y="980" class="label">Redis</text><text x="907" y="1010" class="body">Caches repeatable knowledge / lookup results</text><text x="907" y="1037" class="body">Can support short-lived job / session state</text><text x="907" y="1064" class="body">Correctness does not depend on cache hits</text><text x="907" y="1091" class="small">Graceful operation when Redis is not configured</text>
-  <rect x="1274" y="916" width="436" height="190" rx="14" class="store"/><text x="1296" y="949" class="section">MODEL + COMPONENT CATALOG</text><text x="1296" y="980" class="label">LLM provider adapter</text><text x="1296" y="1010" class="body">Configured compatible provider / model</text><text x="1296" y="1037" class="body">Mock fallback for local development</text><text x="1296" y="1064" class="body">Catalog constrains output to known components</text><text x="1296" y="1091" class="small">Generation records provider and model attribution</text>
+  <rect x="76" y="734" width="482" height="138" rx="13" class="blue"/>
+  <text x="96" y="764" class="label">Saved canvases, guard() &amp; browser state</text>
+  <text x="96" y="790" class="body">PUT /projects/{id}/canvas saves nodes, edges &amp; view</text>
+  <text x="96" y="813" class="body">guard() blocks overwrites (revision vs designVersion)</text>
+  <text x="96" y="836" class="body">ConflictDialog (409) &amp; UnsavedDialog · Ctrl+S / Ctrl+Z</text>
+  <text x="96" y="858" class="small">localStorage holds drafts; PostgreSQL is authoritative</text>
 
-  <path d="M927 554H963V850H273V908" class="flow-dash"/><path d="M927 554H969V863H678V908" class="flow-dash"/><path d="M927 554H975V875H1067V908" class="flow-dash"/><path d="M1710 434H1721V858H1492V908" class="flow-dash"/>
-  <path d="M471 1011H488" class="flow-muted"/><path d="M860 1011H877" class="flow-muted"/><path d="M1249 1011H1266" class="flow-muted"/>
+  <!-- MIDDLE PANEL: FASTAPI -->
+  <rect x="606" y="333" width="456" height="560" rx="18" class="panel"/>
+  <text x="630" y="366" class="section">API · PYTHON + FASTAPI (/api/v1)</text>
 
-  <text x="64" y="1183" class="section">END-TO-END GENERATION AND EDITING FLOW</text>
-  <rect x="52" y="1202" width="1682" height="210" rx="18" class="output"/>
-  <text x="78" y="1238" class="label">A confirmed brief is the contract shared by every stage</text>
+  <rect x="630" y="384" width="408" height="114" rx="13" class="blue"/>
+  <text x="650" y="414" class="label">Discovery, projects &amp; planning</text>
+  <text x="650" y="440" class="body">POST /projects/discovery · adaptive MCQ flow</text>
+  <text x="650" y="463" class="body">POST /projects · POST /{id}/plan · /{id}/redesign</text>
+  <text x="650" y="486" class="small">GET /{id}/designs/latest · DELETE /projects/{id}</text>
+
+  <rect x="630" y="514" width="408" height="112" rx="13" class="blue"/>
+  <text x="650" y="544" class="label">Saved canvases &amp; validation</text>
+  <text x="650" y="570" class="body">POST /projects/canvases · GET/PUT /{id}/canvas</text>
+  <text x="650" y="593" class="body">Optimistic revision check → HTTP 409 on stale save</text>
+  <text x="650" y="615" class="small">POST /validator/validate · GET /catalog/components</text>
+
+  <rect x="630" y="642" width="408" height="116" rx="13" class="card"/>
+  <text x="650" y="672" class="label">Cost intelligence API</text>
+  <text x="650" y="698" class="body">POST /cost/estimate · deterministic Decimal engine</text>
+  <text x="650" y="721" class="body">GET /cost/status &amp; /cost/history · USD &amp; INR rates</text>
+  <text x="650" y="744" class="small">Zero hardcoded prices: missing quote = unavailable</text>
+
+  <rect x="630" y="774" width="408" height="98" rx="13" class="card"/>
+  <text x="650" y="803" class="label">Additional platform routes</text>
+  <text x="650" y="828" class="body">/knowledge (ingest, upload, search, sources, eval)</text>
+  <text x="650" y="851" class="small">/projects/{id}/patch, capacity · /health/ready</text>
+
+  <!-- RIGHT PANEL: LANGGRAPH -->
+  <rect x="1086" y="333" width="722" height="560" rx="18" class="panel"/>
+  <text x="1110" y="366" class="section">LANGGRAPH ARCHITECTURE PLANNER · IR + DETERMINISTIC CORE</text>
+
+  <rect x="1110" y="384" width="210" height="96" rx="12" class="ai"/>
+  <text x="1128" y="414" class="label">1 · Evidence</text>
+  <text x="1128" y="440" class="body">KnowledgeService</text>
+  <text x="1128" y="463" class="small">Redis cache → Qdrant</text>
+
+  <rect x="1342" y="384" width="210" height="96" rx="12" class="ai"/>
+  <text x="1360" y="414" class="label">2 · Ground</text>
+  <text x="1360" y="440" class="body">Active DB catalog</text>
+  <text x="1360" y="463" class="small">allowed slugs / limits</text>
+
+  <rect x="1574" y="384" width="210" height="96" rx="12" class="ai"/>
+  <text x="1592" y="414" class="label">3 · Propose</text>
+  <text x="1592" y="440" class="body">Configured LLM</text>
+  <text x="1592" y="463" class="small">Ollama / vLLM / mock</text>
+
+  <path d="M1320 432H1334" class="flow-muted"/>
+  <path d="M1552 432H1566" class="flow-muted"/>
+
+  <rect x="1110" y="508" width="210" height="106" rx="12" class="ai"/>
+  <text x="1128" y="538" class="label">4 · Parse &amp; apply</text>
+  <text x="1128" y="564" class="body">Pydantic + reflect retry</text>
+  <text x="1128" y="588" class="small">platform_service choices</text>
+
+  <rect x="1342" y="508" width="210" height="106" rx="12" class="ai"/>
+  <text x="1360" y="538" class="label">5 · Compile IR</text>
+  <text x="1360" y="564" class="body">Canonical Arch IR</text>
+  <text x="1360" y="588" class="small">+ ADRService decisions</text>
+
+  <rect x="1574" y="508" width="210" height="106" rx="12" class="ai"/>
+  <text x="1592" y="538" class="label">6 · Validate</text>
+  <text x="1592" y="564" class="body">16+ deterministic rules</text>
+  <text x="1592" y="588" class="small">+ video workflow checks</text>
+
+  <path d="M1679 480V494H1215V500" class="flow-muted"/>
+  <path d="M1320 561H1334" class="flow-muted"/>
+  <path d="M1552 561H1566" class="flow-muted"/>
+
+  <rect x="1110" y="642" width="674" height="230" rx="13" class="card"/>
+  <text x="1130" y="674" class="label">Persist one immutable design version</text>
+  <text x="1130" y="704" class="body">Normalized designs, design_nodes, design_edges &amp; requirements</text>
+  <text x="1130" y="730" class="body">Versioned Canonical ArchitectureIR JSONB + domain_entities</text>
+  <text x="1130" y="756" class="body">ADRs, alternatives, assumptions, evidence citations &amp; validation_issues</text>
+  <text x="1130" y="782" class="body">Serialized per-project version allocation prevents write races</text>
+  <text x="1130" y="810" class="small">Feeds /results views and maps to /canvas only when no newer saved canvas exists</text>
+  <text x="1130" y="834" class="small">Proxy: Vite :5173 (dev) and Nginx :3000 (Docker Compose) forward /api/* → FastAPI :8000</text>
+  <path d="M1679 614V628H1447V634" class="flow"/>
+
+  <!-- CONNECTORS BETWEEN USER JOURNEY AND SECTION 2 -->
+  <path d="M563 271V295H834V325" class="flow-muted"/>
+  <path d="M909 271V295H865V325" class="flow-muted"/>
+  <path d="M582 560H598" class="flow"/>
+  <path d="M1062 560H1078" class="flow"/>
+
+  <!-- 3. PERSISTENCE, KNOWLEDGE, PRICING & ASSETS -->
+  <text x="64" y="934" class="section">3 · PERSISTENCE, KNOWLEDGE, DAILY PRICING SYNC, AND ASSETS</text>
+  <rect x="52" y="952" width="1756" height="316" rx="18" class="panel"/>
+
+  <rect x="76" y="978" width="430" height="264" rx="14" class="store"/>
+  <text x="98" y="1010" class="section">POSTGRESQL · ALEMBIC 001–007</text>
+  <text x="98" y="1040" class="label">Transactional source of truth</text>
+  <text x="98" y="1070" class="body">projects, requirements &amp; immutable designs (IR)</text>
+  <text x="98" y="1096" class="body">project_canvases (006: document, view, revision)</text>
+  <text x="98" y="1122" class="body">price_records &amp; price_syncs (007: versioned tiers)</text>
+  <text x="98" y="1148" class="body">catalog components &amp; compatibility matrix</text>
+  <text x="98" y="1182" class="small">Cascade delete via DELETE /projects/{id}</text>
+  <text x="98" y="1206" class="small">Deployments run: alembic upgrade head</text>
+
+  <rect x="528" y="978" width="388" height="264" rx="14" class="store"/>
+  <text x="550" y="1010" class="section">KNOWLEDGE &amp; CACHE</text>
+  <text x="550" y="1040" class="label">Qdrant + BGE-M3 + Redis 7</text>
+  <text x="550" y="1070" class="body">Dense &amp; sparse RRF hybrid RAG search</text>
+  <text x="550" y="1096" class="body">bge-reranker-v2-m3 cross-encoder reranking</text>
+  <text x="550" y="1122" class="body">Redis TTL cache (invalidated on ingest)</text>
+  <text x="550" y="1148" class="body">Graceful fallback when Qdrant/Redis absent</text>
+  <text x="550" y="1182" class="small">No citation inferred without indexed results</text>
+  <text x="550" y="1206" class="small">Supports local / offline dev providers</text>
+
+  <rect x="938" y="978" width="424" height="264" rx="14" class="store"/>
+  <text x="960" y="1010" class="section">INFRASTRUCTURE PRICING ENGINE</text>
+  <text x="960" y="1040" class="label">Daily cloud &amp; FX price sync</text>
+  <text x="960" y="1070" class="body">FastAPI lifespan job refreshes every 24h</text>
+  <text x="960" y="1096" class="body">AWS Price List · Azure Retail · GCP Catalog</text>
+  <text x="960" y="1122" class="body">European Central Bank daily USD/INR FX</text>
+  <text x="960" y="1148" class="body">Guards 10x jumps; versions valid_from/valid_to</text>
+  <text x="960" y="1182" class="small">mapping.py + Decimal engine.py compute totals</text>
+  <text x="960" y="1206" class="small">Missing quote renders as unavailable, never $0</text>
+
+  <rect x="1384" y="978" width="400" height="264" rx="14" class="store"/>
+  <text x="1406" y="1010" class="section">MODELS, SHAPES &amp; PACKAGES</text>
+  <text x="1406" y="1040" class="label">LLM + 5,400+ draw.io SVGs</text>
+  <text x="1406" y="1070" class="body">Ollama / vLLM / MockLLMAdapter</text>
+  <text x="1406" y="1096" class="body">frontend/public/shapes SVG library</text>
+  <text x="1406" y="1122" class="body">Exports: PNG, SVG, JSON &amp; PostgreSQL SQL</text>
+  <text x="1406" y="1148" class="body">Agent .zip: AGENTS.md, specs &amp; build plan</text>
+  <text x="1406" y="1182" class="small">Shape icons inlined cleanly into exports</text>
+  <text x="1406" y="1206" class="small">All exports &amp; zip run locally in browser</text>
+
+  <path d="M834 893V920H291V970" class="flow-dash"/>
+  <path d="M834 893V920H722V970" class="flow-dash"/>
+  <path d="M834 893V920H1150V970" class="flow-dash"/>
+  <path d="M1447 872V920H1584V970" class="flow"/>
+  <path d="M506 1110H520" class="flow-muted"/>
+  <path d="M916 1110H930" class="flow-muted"/>
+  <path d="M1362 1110H1376" class="flow-muted"/>
+
+  <!-- 4. END-TO-END GENERATION, EDITING & BUILD HANDOFF -->
+  <text x="64" y="1312" class="section">4 · END-TO-END ARCHITECTURE, CANVAS EDITING, AND BUILD HANDOFF FLOW</text>
+  <rect x="52" y="1330" width="1756" height="292" rx="18" class="output"/>
+  <text x="78" y="1366" class="label">Shared source of truth: confirmed discovery &amp; platform choices → versioned IR → synced canvas, schema board, live cost &amp; agent bundle</text>
+
   <g>
-    <rect x="78" y="1262" width="190" height="91" rx="12" class="card"/><text x="95" y="1293" class="label">1 · Answer</text><text x="95" y="1320" class="body">Adaptive discovery</text><text x="95" y="1341" class="small">stores decisions</text>
-    <rect x="302" y="1262" width="190" height="91" rx="12" class="card"/><text x="319" y="1293" class="label">2 · Save brief</text><text x="319" y="1320" class="body">Create / update</text><text x="319" y="1341" class="small">project requirements</text>
-    <rect x="526" y="1262" width="190" height="91" rx="12" class="ai"/><text x="543" y="1293" class="label">3 · Plan</text><text x="543" y="1320" class="body">Run planner graph</text><text x="543" y="1341" class="small">retrieve + generate</text>
-    <rect x="750" y="1262" width="190" height="91" rx="12" class="ai"/><text x="767" y="1293" class="label">4 · Validate</text><text x="767" y="1320" class="body">Check structure</text><text x="767" y="1341" class="small">and architecture logic</text>
-    <rect x="974" y="1262" width="190" height="91" rx="12" class="store"/><text x="991" y="1293" class="label">5 · Version</text><text x="991" y="1320" class="body">Persist artifacts</text><text x="991" y="1341" class="small">in PostgreSQL</text>
-    <rect x="1198" y="1262" width="190" height="91" rx="12" class="output"/><text x="1215" y="1293" class="label">6 · Results</text><text x="1215" y="1320" class="body">Show views + sources</text><text x="1215" y="1341" class="small">from saved version</text>
-    <rect x="1422" y="1262" width="278" height="91" rx="12" class="output"/><text x="1440" y="1293" class="label">7 · Editable canvas</text><text x="1440" y="1320" class="body">Map same version to nodes / edges</text><text x="1440" y="1341" class="small">edit locally · export JSON / PNG</text>
+    <rect x="78" y="1390" width="216" height="114" rx="12" class="card"/>
+    <text x="96" y="1422" class="label">1 · Discover</text>
+    <text x="96" y="1449" class="body">Brief, NFRs &amp;</text>
+    <text x="96" y="1471" class="body">6 platform choices</text>
+    <text x="96" y="1491" class="small">stored in project</text>
+
+    <rect x="322" y="1390" width="216" height="114" rx="12" class="ai"/>
+    <text x="340" y="1422" class="label">2 · Plan &amp; IR</text>
+    <text x="340" y="1449" class="body">RAG + catalog + LLM</text>
+    <text x="340" y="1471" class="body">→ Canonical IR</text>
+    <text x="340" y="1491" class="small">+ ADRs &amp; choices</text>
+
+    <rect x="566" y="1390" width="216" height="114" rx="12" class="ai"/>
+    <text x="584" y="1422" class="label">3 · Validate</text>
+    <text x="584" y="1449" class="body">Deterministic rules</text>
+    <text x="584" y="1471" class="body">check graph &amp; flows</text>
+    <text x="584" y="1491" class="small">on compiled design</text>
+
+    <rect x="810" y="1390" width="216" height="114" rx="12" class="store"/>
+    <text x="828" y="1422" class="label">4 · Persist</text>
+    <text x="828" y="1449" class="body">Design version</text>
+    <text x="828" y="1471" class="body">in PostgreSQL</text>
+    <text x="828" y="1491" class="small">+ live price book</text>
+
+    <rect x="1054" y="1390" width="216" height="114" rx="12" class="blue"/>
+    <text x="1072" y="1422" class="label">5 · Explore</text>
+    <text x="1072" y="1449" class="body">ELK HLD, Schema,</text>
+    <text x="1072" y="1471" class="body">Flows, Cost &amp; ADR</text>
+    <text x="1072" y="1491" class="small">10 synchronized tabs</text>
+
+    <rect x="1298" y="1390" width="226" height="114" rx="12" class="output"/>
+    <text x="1316" y="1422" class="label">6 · Edit &amp; save</text>
+    <text x="1316" y="1449" class="body">Canvas + Schema board</text>
+    <text x="1316" y="1471" class="body">PUT /canvas (409 lock)</text>
+    <text x="1316" y="1491" class="small">autosave + revision</text>
+
+    <rect x="1552" y="1390" width="230" height="114" rx="12" class="output"/>
+    <text x="1570" y="1422" class="label">7 · Export &amp; build</text>
+    <text x="1570" y="1449" class="body">SVG, PNG, JSON, SQL</text>
+    <text x="1570" y="1471" class="body">+ Agent .zip bundle</text>
+    <text x="1570" y="1491" class="small">AGENTS.md &amp; plan</text>
   </g>
-  <path d="M268 1308H294" class="flow-gold"/><path d="M492 1308H518" class="flow-gold"/><path d="M716 1308H742" class="flow-gold"/><path d="M940 1308H966" class="flow-gold"/><path d="M1164 1308H1190" class="flow-gold"/><path d="M1388 1308H1414" class="flow-gold"/>
-  <text x="78" y="1387" class="small">Persistence boundary: server-side project/design versions are authoritative; browser localStorage holds recoverable canvas edits.</text>
+  <path d="M294 1447H314" class="flow-gold"/>
+  <path d="M538 1447H558" class="flow-gold"/>
+  <path d="M782 1447H802" class="flow-gold"/>
+  <path d="M1026 1447H1046" class="flow-gold"/>
+  <path d="M1270 1447H1290" class="flow-gold"/>
+  <path d="M1524 1447H1544" class="flow-gold"/>
+
+  <rect x="78" y="1526" width="1704" height="70" rx="10" fill="#122b25" stroke="#477e70" stroke-width="1.2"/>
+  <text x="98" y="1552" class="body" style="font-weight:700;fill:#ffe5a4">ARCHITECTURE &amp; STATE INVARIANTS:</text>
+  <text x="415" y="1552" class="small" style="fill:#f3dfb2">Saved canvases use optimistic revision locking (HTTP 409) and guard() so newer generated designs never overwrite newer manual edits.</text>
+  <text x="98" y="1577" class="small">Schema edits (view.edits) update the interactive board, SQL DDL, PNG export, and Agent .zip together; cost intelligence uses Decimal DB records synced daily from AWS, Azure, GCP &amp; ECB.</text>
 </svg>

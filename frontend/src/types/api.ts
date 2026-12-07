@@ -484,6 +484,51 @@ export interface ArchitectureCostReport {
   finops_recommendations: string[]
 }
 
+export interface AdvisorRecommendation {
+  topic: string
+  method: string
+  fit_reason: string
+  tradeoffs: string[]
+  implementation_notes: string[]
+}
+
+export interface AdvisorAskRequest {
+  query: string
+  design_version?: number | null
+  limit?: number
+  include_history?: boolean
+}
+
+export interface AdvisorMemoryEntryResponse {
+  id: string
+  project_id: string
+  query: string
+  intent: string
+  answer: string
+  recommendations: AdvisorRecommendation[]
+  citations: EvidenceLink[]
+  created_at: string
+}
+
+export interface AdvisorAskResponse {
+  project_id: string
+  query: string
+  detected_intents: string[]
+  project_context_summary: string
+  memory_turns_used: number
+  answer: string
+  recommendations: AdvisorRecommendation[]
+  citations: EvidenceLink[]
+  retrieval_mode: string
+  entry_id?: string | null
+}
+
+export interface AdvisorMemoryResponse {
+  project_id: string
+  project_context_summary: string
+  entries: AdvisorMemoryEntryResponse[]
+}
+
 
 
 

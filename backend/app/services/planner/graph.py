@@ -18,8 +18,8 @@ from langgraph.graph import END, StateGraph
 from app.schemas.architecture_ir import (
     ArchitectureIR,
     ArchitectureLayer,
-    ComponentScaling,
     ComponentResourceSpec,
+    ComponentScaling,
     FunctionalRequirement,
     IRComponent,
     IRConnection,
@@ -120,42 +120,55 @@ class ArchitecturePlannerGraph:
     # -----------------------------------------------------------------------
 
     async def _retrieve_evidence_node(self, state: PlannerState) -> dict[str, Any]:
-        """Query Qdrant for relevant evidence chunks."""
+        """Query Qdrant for multi-aspect evidence chunks (architecture + scaling)."""
         app_desc = state.get("app_description", "")
         requirements = state.get("requirements", {})
         evidence_list: list[dict[str, Any]] = []
 
         if self.knowledge:
-            try:
-                search_res = await self.knowledge.search(
-                    SearchQuery(
-                        query=f"{app_desc}\nArchitecture requirements: {json.dumps(requirements)}",
-                        limit=4,
-                        use_reranker=True,
+            queries = [
+                f"{app_desc}\nArchitecture requirements: {json.dumps(requirements)}",
+                (
+                    f"{app_desc} caching strategy database horizontal vertical "
+                    "scaling load balancing"
+                ),
+            ]
+            seen_ids: set[str] = set()
+            for q in queries:
+                try:
+                    search_res = await self.knowledge.search(
+                        SearchQuery(
+                            query=q,
+                            limit=4,
+                            use_reranker=True,
+                        )
                     )
-                )
-                for item in search_res.results:
-                    link = EvidenceLink(
-                        id=item.chunk_id,
-                        chunk_id=item.chunk_id,
-                        source_id=str(item.source_id) if item.source_id else None,
-                        source_title=item.title,
-                        collection=(
-                            item.collection.value
-                            if hasattr(item.collection, "value")
-                            else str(item.collection)
-                        ),
-                        section_path=item.section_path,
-                        snippet=(
-                            item.text[:280] + ("..." if len(item.text) > 280 else "")
-                        ),
-                        relevance_score=float(round(item.score, 3)),
-                    )
-                    evidence_list.append(link.model_dump())
-            except Exception as e:
-                logger.warning("RAG retrieval failed gracefully: %s", e)
+                    for item in search_res.results:
+                        if item.chunk_id in seen_ids:
+                            continue
+                        seen_ids.add(item.chunk_id)
+                        link = EvidenceLink(
+                            id=item.chunk_id,
+                            chunk_id=item.chunk_id,
+                            source_id=str(item.source_id) if item.source_id else None,
+                            source_title=item.title,
+                            collection=(
+                                item.collection.value
+                                if hasattr(item.collection, "value")
+                                else str(item.collection)
+                            ),
+                            section_path=item.section_path,
+                            snippet=(
+                                item.text[:280]
+                                + ("..." if len(item.text) > 280 else "")
+                            ),
+                            relevance_score=float(round(item.score, 3)),
+                        )
+                        evidence_list.append(link.model_dump())
+                except Exception as e:
+                    logger.warning("RAG retrieval failed gracefully: %s", e)
 
-        return {"retrieved_evidence": evidence_list}
+        return {"retrieved_evidence": evidence_list[:8]}
 
     async def _ground_catalog_node(self, state: PlannerState) -> dict[str, Any]:
         """Fetch catalog components to ground the prompt."""
@@ -243,8 +256,7 @@ class ArchitecturePlannerGraph:
             catalog_by_slug = {
                 item["slug"]: item
                 for item in (
-                    json.loads(entry)
-                    for entry in state.get("catalog_context", [])
+                    json.loads(entry) for entry in state.get("catalog_context", [])
                 )
             }
             valid_evidence_ids = {
@@ -435,8 +447,7 @@ class ArchitecturePlannerGraph:
             "platform_choices": platform_choices or {},
             "catalog_slugs": [item["slug"] for item in (catalog_context or [])],
             "functional_requirements": [
-                item.model_dump(mode="json")
-                for item in (functional_requirements or [])
+                item.model_dump(mode="json") for item in (functional_requirements or [])
             ],
             "requirements": reqs_dict,
             "retrieved_evidence": [],

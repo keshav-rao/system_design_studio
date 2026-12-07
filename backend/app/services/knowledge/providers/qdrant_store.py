@@ -54,8 +54,18 @@ class QdrantVectorStore(BaseVectorStore):
                     self.local_path,
                 )
 
+        local_path = self.local_path
+        if local_path and not local_path.startswith(":"):
+            from pathlib import Path
+
+            p = Path(local_path)
+            if not p.exists():
+                repo_qdrant = Path(__file__).resolve().parents[5] / "qdrant_storage"
+                if repo_qdrant.exists():
+                    local_path = str(repo_qdrant)
+
         try:
-            return QdrantClient(path=self.local_path)
+            return QdrantClient(path=local_path)
         except Exception as e:
             logger.warning("Local Qdrant storage failed (%s), using in-memory mode", e)
             return QdrantClient(":memory:")

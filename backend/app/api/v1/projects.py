@@ -12,6 +12,11 @@ from app.core.database import get_db
 from app.models.project import Project
 from app.repositories import ProjectRepository
 from app.repositories.canvas_repository import CanvasRepository
+from app.schemas.advisor import (
+    AdvisorAskRequest,
+    AdvisorAskResponse,
+    AdvisorMemoryResponse,
+)
 from app.schemas.capacity import ArchitectureCapacityReport, WorkloadInput
 from app.schemas.cost import ArchitectureCostReport, CloudProvider
 from app.schemas.patch import ArchitecturePatchRequest, PatchResultResponse
@@ -27,6 +32,7 @@ from app.schemas.planner import (
 from app.services.architecture.patch_service import PatchService
 from app.services.catalog.catalog_service import catalog_service
 from app.services.cost.pricing_engine import calculate_cost_report
+from app.services.intelligence.advisor_service import ArchitectureAdvisorService
 from app.services.knowledge.service import KnowledgeService, get_knowledge_service
 from app.services.planner.planner_service import PlannerService
 from app.services.simulation.capacity_model import calculate_architecture_capacity
@@ -45,6 +51,13 @@ def get_planner_service(
         catalog_service=catalog_service,
         validator_service=ValidatorService(),
     )
+
+
+def get_advisor_service(
+    knowledge_service: KnowledgeService = Depends(get_knowledge_service),
+) -> ArchitectureAdvisorService:
+    """Dependency provider for context-aware RAG ArchitectureAdvisorService."""
+    return ArchitectureAdvisorService(knowledge_service=knowledge_service)
 
 
 def _project_response(
@@ -319,3 +332,55 @@ async def get_project_cost(
     workload = req.workload if req else None
     provider = req.provider if req else CloudProvider.AWS
     return calculate_cost_report(latest.nodes, workload, provider)
+
+
+@router.post(
+    "/{project_id}/ask",
+    response_model=AdvisorAskResponse,
+    summary="Ask a context-aware RAG advisor question",
+)
+async def ask_project_advisor(
+    project_id: uuid.UUID,
+    req: AdvisorAskRequest,
+    db: AsyncSession = Depends(get_db),
+    advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
+) -> AdvisorAskResponse:
+    """Understand project context and memory, search RAG, and advise."""
+    try:
+        return await advisor_service.ask(project_id, req, db)
+    except LookupError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+
+
+@router.get(
+    "/{project_id}/memory",
+    response_model=AdvisorMemoryResponse,
+    summary="Get project architecture context summary and RAG advisor memory",
+)
+async def get_project_memory(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
+) -> AdvisorMemoryResponse:
+    """Return persisted project memory entries."""
+    try:
+        return await advisor_service.get_memory(project_id, db)
+    except LookupError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+
+
+@router.delete(
+    "/{project_id}/memory",
+    summary="Clear persisted RAG advisor memory for a project",
+)
+async def clear_project_memory(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
+) -> dict[str, int]:
+    """Delete stored advisor memory entries for a project."""
+    try:
+        deleted = await advisor_service.clear_memory(project_id, db)
+        return {"deleted": deleted}
+    except LookupError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e

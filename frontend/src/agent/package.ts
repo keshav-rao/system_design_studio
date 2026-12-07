@@ -11,6 +11,7 @@ import type { SchemaModel } from '../schema/schemaModel.ts'
 import { whyConnection } from '../schema/why.ts'
 import { buildTasks, PHASES, techOf } from './plan.ts'
 import { asyncApi, eventSchemas, mermaid, openApi } from './specs.ts'
+import { claudePackageFiles } from './claude.ts'
 
 export interface AgentSource {
   name: string; title: string; version: number; brief: string; summary: string
@@ -89,7 +90,9 @@ The agent works through \`plan/BUILD_PLAN.md\` and records what it did in \`plan
 
 ## What is inside
 
-- \`AGENTS.md\`, \`CLAUDE.md\`: instructions for the agent
+- \`CLAUDE.md\`, \`CLAUDE.local.md\`, \`AGENTS.md\`: session instructions, stack, commands, and local overrides
+- \`.mcp.json\`: MCP server integrations (GitHub, filesystem, and project databases/caches)
+- \`.claude/\`: \`settings.json\`, \`settings.local.json\`, \`rules/\` (\`code-style.md\`, \`testing.md\`, \`api-conventions.md\`), \`skills/\` (\`build-project/\`, \`deploy/\`), \`agents/\` (\`architecture-reviewer.md\`, \`code-reviewer.md\`, \`security-auditor.md\`), and \`hooks/validate-bash.sh\`
 - \`PROMPT.md\`: everything essential in one file
 - \`plan/\`: ordered tasks with checks
 - \`spec/\`: architecture, connections, APIs, events, data model, flows and decisions
@@ -181,9 +184,8 @@ ${flowsMd.replace(/^# /, '# SPEC: ')}
 ${plan.replace(/^# /, '# ')}`
 
   return {
-    'README.md': readme(s), 'AGENTS.md': agents, 'CLAUDE.md': '@AGENTS.md\n', 'PROMPT.md': prompt,
-    '.claude/commands/build-project.md': `---\ndescription: Build this project from its specification, task by task\n---\n\nRead @AGENTS.md and @plan/BUILD_PLAN.md, then @plan/PROGRESS.md. Continue with the first task that is not done. Follow every rule in AGENTS.md. After each phase, stop and summarise what works, what was tested, and what needs a human decision. $ARGUMENTS\n`,
-    '.claude/agents/architecture-reviewer.md': `---\nname: architecture-reviewer\ndescription: Checks finished work against the architecture specification. Use after each build task.\ntools: Read, Grep, Glob\n---\n\nCompare the code for the task you are given with spec/architecture.json, spec/connections.md and the contract files. Report each mismatch with the file and the specification it breaks: wrong table ownership, missing or extra fields, undeclared connections, missing deduplication or outbox, missing authentication, untested "Done when" items. Do not change files.\n`,
+    'README.md': readme(s), 'AGENTS.md': agents, 'PROMPT.md': prompt,
+    ...claudePackageFiles(s, arch, tasks.length),
     'plan/BUILD_PLAN.md': plan, 'plan/tasks.json': json(tasks), 'plan/PROGRESS.md': '# Progress\n\nNothing has been built yet. Start with T01.\n\n| Task | Built | Commands run | Outcome |\n|---|---|---|---|\n',
     'spec/architecture.json': json(arch), 'spec/connections.md': connections, 'spec/decisions.md': decisions, 'spec/data-model.json': json(dataModel),
     'spec/openapi.json': json(api), 'spec/asyncapi.json': json(asyncApi(s.title, s.version, schema)), 'spec/stores.md': stores, 'spec/flows.md': flowsMd,
