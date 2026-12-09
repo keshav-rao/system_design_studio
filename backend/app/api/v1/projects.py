@@ -32,6 +32,7 @@ from app.schemas.planner import (
 from app.services.architecture.patch_service import PatchService
 from app.services.catalog.catalog_service import catalog_service
 from app.services.cost.pricing_engine import calculate_cost_report
+from app.services.guardrails.exceptions import GuardrailError
 from app.services.intelligence.advisor_service import ArchitectureAdvisorService
 from app.services.knowledge.service import KnowledgeService, get_knowledge_service
 from app.services.planner.planner_service import PlannerService
@@ -187,6 +188,8 @@ async def generate_plan(
 ) -> DesignVersionResponse:
     try:
         return await planner_service.generate_plan(project_id, req, db)
+    except GuardrailError:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except Exception as e:
@@ -211,13 +214,15 @@ async def redesign(
 ) -> DesignVersionResponse:
     try:
         version, affected_node_ids = await planner_service.redesign(project_id, req, db)
+    except GuardrailError:
+        raise
     except LookupError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
         ) from e
-    except Exception:
+    except Exception as e:
         logger.exception("Architecture redesign failed for project %s", project_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -273,11 +278,13 @@ async def patch_architecture(
     service = PatchService(db)
     try:
         return await service.apply_patch(project_id, req)
+    except GuardrailError:
+        raise
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
         ) from e
-    except Exception:
+    except Exception as e:
         logger.exception("Architecture patch failed for project %s", project_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

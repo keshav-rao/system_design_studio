@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.data.catalog_seed import SEED_COMPONENTS
 from app.models.project import Project
 from app.repositories import DesignRepository, ProjectRepository
 from app.schemas.architecture_ir import (
@@ -18,6 +19,7 @@ from app.schemas.architecture_ir import (
     IRConnection,
     ProtocolType,
 )
+from app.schemas.guardrails import GuardrailDecision, GuardrailStage
 from app.schemas.planner import (
     DesignSnapshot,
     DesignVersionResponse,
@@ -33,8 +35,9 @@ from app.schemas.validator import (
     DesignNode,
     DesignRequirements,
 )
-from app.data.catalog_seed import SEED_COMPONENTS
 from app.services.catalog.catalog_service import CatalogService
+from app.services.guardrails.engine import GuardrailPolicyEngine, guardrails_engine
+from app.services.guardrails.exceptions import GuardrailBlockedError
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.graph import ArchitecturePlannerGraph
 from app.services.planner.interview_service import InterviewService
@@ -55,17 +58,20 @@ class PlannerService:
         knowledge_service: KnowledgeService | None = None,
         catalog_service: CatalogService | None = None,
         validator_service: ValidatorService | None = None,
+        guardrails: GuardrailPolicyEngine | None = None,
     ) -> None:
         self.llm = llm_adapter or get_llm_adapter()
         self.knowledge = knowledge_service
         self.catalog = catalog_service
         self.validator = validator_service or ValidatorService()
+        self.guardrails = guardrails or guardrails_engine
         self.interview_service = InterviewService()
         self.graph = ArchitecturePlannerGraph(
             llm_adapter=self.llm,
             knowledge_service=self.knowledge,
             catalog_service=self.catalog,
             validator_service=self.validator,
+            guardrails=self.guardrails,
         )
 
     # -----------------------------------------------------------------------
@@ -74,7 +80,16 @@ class PlannerService:
 
     async def create_project(self, req: ProjectCreate, db: AsyncSession) -> Project:
         """Create a new architecture design project."""
-        return await ProjectRepository(db).create(req.name, req.description)
+        name_dec = self.guardrails.check_input(req.name, stage=GuardrailStage.INPUT)
+        safe_desc = req.description
+        if req.description:
+            desc_dec = self.guardrails.check_input(
+                req.description, stage=GuardrailStage.INPUT
+            )
+            safe_desc = desc_dec.sanitized_text or req.description
+        return await ProjectRepository(db).create(
+            name_dec.sanitized_text or req.name, safe_desc
+        )
 
     async def list_projects(
         self, db: AsyncSession, limit: int = 50, offset: int = 0
@@ -121,11 +136,23 @@ class PlannerService:
 
     def interview(self, req: InterviewRequest) -> InterviewResponse:
         """Run an interview iteration to capture and infer NFR requirements."""
-        return self.interview_service.process_interview(req)
+        dec = self.guardrails.check_input(
+            req.app_description, stage=GuardrailStage.REQUIREMENTS
+        )
+        safe_req = req.model_copy(
+            update={"app_description": dec.sanitized_text or req.app_description}
+        )
+        return self.interview_service.process_interview(safe_req)
 
     def discover(self, req: InterviewRequest) -> InterviewResponse:
         """Run one step of the context-aware architecture discovery interview."""
-        return self.interview_service.process_discovery(req)
+        dec = self.guardrails.check_input(
+            req.app_description, stage=GuardrailStage.REQUIREMENTS
+        )
+        safe_req = req.model_copy(
+            update={"app_description": dec.sanitized_text or req.app_description}
+        )
+        return self.interview_service.process_discovery(safe_req)
 
     # -----------------------------------------------------------------------
     # Plan Generation & Versioning via LangGraph
@@ -138,6 +165,28 @@ class PlannerService:
         db: AsyncSession,
     ) -> DesignVersionResponse:
         """Execute LangGraph workflow and persist the proposal as a new version."""
+        corr_id = self.guardrails.new_correlation_id()
+        self.guardrails.check_rate_limit(
+            f"plan:{project_id}",
+            fingerprint_text=req.app_description,
+            correlation_id=corr_id,
+        )
+        desc_dec = self.guardrails.check_input(
+            req.app_description,
+            stage=GuardrailStage.INPUT,
+            correlation_id=corr_id,
+        )
+        safe_app_desc = desc_dec.sanitized_text or req.app_description
+        safe_discovery_ctx = req.discovery_context
+        if req.discovery_context:
+            ctx_dec = self.guardrails.check_input(
+                req.discovery_context,
+                stage=GuardrailStage.REQUIREMENTS,
+                max_chars_override=self.guardrails.policy.max_discovery_context_chars,
+                correlation_id=corr_id,
+            )
+            safe_discovery_ctx = ctx_dec.sanitized_text or req.discovery_context
+
         projects = ProjectRepository(db)
         project = await projects.get(project_id)
         if not project:
@@ -148,7 +197,7 @@ class PlannerService:
         if not final_reqs and req.interview_answers:
             interview_res = self.interview_service.process_interview(
                 InterviewRequest(
-                    app_description=req.app_description,
+                    app_description=safe_app_desc,
                     answers=req.interview_answers,
                 )
             )
@@ -162,7 +211,7 @@ class PlannerService:
         platform_choices = extract_choices(
             {a.question_id: a.answer for a in req.interview_answers}
         )
-        project.description = req.app_description
+        project.description = safe_app_desc
         # Persist the reviewed specification before any model call so every
         # workflow stage starts from the same durable project state.
         await projects.upsert_requirements(
@@ -173,7 +222,7 @@ class PlannerService:
                     item.model_dump(mode="json")
                     for item in req.functional_requirements
                 ],
-                "discovery_context": req.discovery_context,
+                "discovery_context": safe_discovery_ctx,
                 "platform_choices": platform_choices,
             },
             assumed_keys,
@@ -182,15 +231,23 @@ class PlannerService:
         catalog_context = await self._catalog_context(db)
         await projects.set_status(project, "planning")
         try:
-            state = await self.graph.plan(
-                app_description=req.app_description,
-                requirements=final_reqs,
-                planning_context=req.discovery_context or "",
-                project_id=project_id,
-                catalog_context=catalog_context,
-                functional_requirements=req.functional_requirements,
-                platform_choices=platform_choices,
-            )
+            async with self.guardrails.resource_guard.acquire_generation_slot(
+                correlation_id=corr_id
+            ):
+                state = await self.graph.plan(
+                    app_description=safe_app_desc,
+                    requirements=final_reqs,
+                    planning_context=safe_discovery_ctx or "",
+                    project_id=project_id,
+                    catalog_context=catalog_context,
+                    functional_requirements=req.functional_requirements,
+                    platform_choices=platform_choices,
+                    correlation_id=corr_id,
+                )
+            if state.get("guardrail_blocked") and state.get("guardrail_decision"):
+                raise GuardrailBlockedError(
+                    GuardrailDecision.model_validate(state["guardrail_decision"])
+                )
             proposal_data: dict[str, Any] = state.get("proposal") or {}
             if not proposal_data:
                 raise RuntimeError(
@@ -204,6 +261,7 @@ class PlannerService:
                     "validation_issues": state.get("validation_issues", []),
                     "architecture_ir": state.get("architecture_ir"),
                     "adrs": state.get("adrs"),
+                    "guardrail_report": state.get("guardrail_report"),
                 }
             )
             self._link_node_evidence(snapshot)
@@ -221,7 +279,10 @@ class PlannerService:
             raise
 
         await projects.set_status(project, "designed")
-        return DesignRepository.to_response(design)
+        res = DesignRepository.to_response(design)
+        if snapshot.guardrail_report is not None:
+            res.guardrail_report = snapshot.guardrail_report
+        return res
 
     async def redesign(
         self,
@@ -230,6 +291,19 @@ class PlannerService:
         db: AsyncSession,
     ) -> tuple[DesignVersionResponse, list[str]]:
         """Re-plan an affected subgraph and persist it as a new version."""
+        corr_id = self.guardrails.new_correlation_id()
+        self.guardrails.check_rate_limit(
+            f"redesign:{project_id}",
+            fingerprint_text=req.change_description,
+            correlation_id=corr_id,
+        )
+        change_dec = self.guardrails.check_input(
+            req.change_description,
+            stage=GuardrailStage.INPUT,
+            correlation_id=corr_id,
+        )
+        safe_change_desc = change_dec.sanitized_text or req.change_description
+
         designs = DesignRepository(db)
         previous_design = await designs.latest(project_id)
         if previous_design is None:
@@ -264,7 +338,7 @@ class PlannerService:
         seeds = set(req.affected_node_ids)
         seeds.update(
             self._nodes_affected_by_change(
-                old_nodes, changed_requirements, req.change_description
+                old_nodes, changed_requirements, safe_change_desc
             )
         )
         if not seeds:
@@ -286,7 +360,7 @@ class PlannerService:
             "do not redesign components outside the supplied scope. Return only "
             "the changed subgraph in nodes/edges; include the stable IDs of every "
             "affected node. Preserve connections to unchanged boundary nodes.\n"
-            f"Change requested: {req.change_description}\n"
+            f"Change requested: {safe_change_desc}\n"
             f"Affected node IDs: {sorted(seeds)}\n"
             f"Subgraph context (includes neighboring boundary nodes): "
             f"{json.dumps(scoped_nodes)}\n"
@@ -296,17 +370,24 @@ class PlannerService:
         platform_choices = next(
             (r.value for r in stored if r.key == "platform_choices"), None
         )
-        state = await self.graph.plan(
-            platform_choices=platform_choices or {},
-            app_description=(
-                f"{previous.title}. Focused redesign request: {req.change_description}"
-            ),
-            requirements=new_requirements,
-            planning_context=context,
-            project_id=project_id,
-            catalog_context=await self._catalog_context(db),
-            functional_requirements=functional_requirements,
-        )
+        async with self.guardrails.resource_guard.acquire_generation_slot(
+            correlation_id=corr_id
+        ):
+            state = await self.graph.plan(
+                platform_choices=platform_choices or {},
+                app_description=(
+                    f"{previous.title}. Focused redesign request: {safe_change_desc}"
+                ),
+                requirements=new_requirements,
+                planning_context=context,
+                project_id=project_id,
+                catalog_context=await self._catalog_context(db),
+                functional_requirements=functional_requirements,
+            )
+        if state.get("guardrail_blocked") and state.get("guardrail_decision"):
+            raise GuardrailBlockedError(
+                GuardrailDecision.model_validate(state["guardrail_decision"])
+            )
         proposal_data: dict[str, Any] = state.get("proposal") or {}
         if not proposal_data:
             raise RuntimeError(
@@ -380,6 +461,15 @@ class PlannerService:
             changed_ids=seeds,
         )
         validation = self.validator.validate(merged_ir.as_design_document())
+        arch_decision = self.guardrails.validate_architecture(
+            merged_ir.as_design_document(),
+            title=merged_ir.title,
+            summary=merged_ir.summary,
+            architecture_ir=merged_ir,
+            correlation_id=corr_id,
+        )
+        if not arch_decision.allowed:
+            raise GuardrailBlockedError(arch_decision)
         snapshot = DesignSnapshot(
             title=previous.title,
             summary=(
@@ -410,6 +500,7 @@ class PlannerService:
             validation_issues=validation.issues,
             architecture_ir=merged_ir.model_dump(mode="json"),
             adrs=merged_ir.adrs,
+            guardrail_report=state.get("guardrail_report"),
         )
         self._link_node_evidence(snapshot)
         await ProjectRepository(db).upsert_requirements(
@@ -421,7 +512,10 @@ class PlannerService:
             parent_version=previous_design.version,
             creator="planner",
         )
-        return DesignRepository.to_response(design, sorted(seeds)), sorted(seeds)
+        resp = DesignRepository.to_response(design, sorted(seeds))
+        if snapshot.guardrail_report is not None:
+            resp.guardrail_report = snapshot.guardrail_report
+        return resp, sorted(seeds)
 
     @staticmethod
     def _merge_redesign_ir(

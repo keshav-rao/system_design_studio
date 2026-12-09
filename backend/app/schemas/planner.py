@@ -11,6 +11,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.architecture_ir import DomainEntity, FunctionalRequirement
+from app.schemas.guardrails import GuardrailReport
 from app.schemas.validator import (
     DesignDocument,
     DesignEdge,
@@ -254,6 +255,9 @@ class DesignSnapshot(BaseModel):
     )
     adrs: list[dict[str, Any]] | None = Field(
         default=None, description="Synthesized Architecture Decision Records (ADRs)"
+    )
+    guardrail_report: GuardrailReport | None = Field(
+        default=None, description="User-safe summary of AI guardrail evaluations"
     )
 
 

@@ -3,6 +3,7 @@ from typing import BinaryIO
 
 import pypdf
 
+from app.core.config import settings
 from app.schemas.knowledge import CollectionType, KnowledgeChunk
 from app.services.knowledge.ingestion.chunker import HeadingAwareChunker
 from app.services.knowledge.ingestion.llama_chunker import LlamaIndexChunker
@@ -37,6 +38,8 @@ class PDFParser:
             reader = pypdf.PdfReader(pdf_source)
 
         for page_num, page in enumerate(reader.pages, start=1):
+            if page_num > settings.GUARDRAIL_MAX_PDF_PAGES:
+                break
             text = page.extract_text() or ""
             if not text.strip():
                 continue

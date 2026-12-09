@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.redis import get_cached_json, invalidate_knowledge_cache, set_cached_json
 from app.models.source import EvalRun, Source
+from app.schemas.guardrails import GuardrailStage
 from app.schemas.knowledge import (
     EvalRunResult,
     KnowledgeIngestRequest,
@@ -18,6 +19,7 @@ from app.schemas.knowledge import (
     SearchResponse,
     SourceResponse,
 )
+from app.services.guardrails.engine import guardrails_engine
 from app.services.knowledge.ingestion.corpus_loader import iter_corpus_documents
 from app.services.knowledge.ingestion.llama_chunker import LlamaIndexChunker
 from app.services.knowledge.interfaces.embedder import BaseEmbedder
@@ -85,6 +87,21 @@ class KnowledgeService:
     async def ingest_document(
         self, request: KnowledgeIngestRequest, db: AsyncSession
     ) -> SourceResponse:
+        if request.origin_url:
+            guardrails_engine.evaluate_tool(
+                "knowledge_ingest",
+                arguments={"origin_url": request.origin_url},
+                user_approved=True,
+            )
+        ingest_decision = guardrails_engine.check_rag_ingestion(
+            request.content, title=request.title
+        )
+        safe_content = (
+            ingest_decision.sanitized_text
+            if ingest_decision.sanitized_text is not None
+            else request.content
+        )
+
         # Create Source record in PostgreSQL
         source_id = uuid.uuid4()
         source = Source(
@@ -104,7 +121,7 @@ class KnowledgeService:
 
         # Chunk content
         chunks = self.chunker.chunk_markdown(
-            content=request.content,
+            content=safe_content,
             source_id=str(source_id),
             title=request.title,
             collection=request.collection,
@@ -121,8 +138,14 @@ class KnowledgeService:
         return SourceResponse.model_validate(source)
 
     async def search(self, query: SearchQuery) -> SearchResponse:
+        in_dec = guardrails_engine.check_input(
+            query.query,
+            stage=GuardrailStage.INPUT,
+            max_chars_override=4000,
+        )
+        safe_query_str = in_dec.sanitized_text or query.query
         cache_payload = {
-            "query": " ".join(query.query.split()).casefold(),
+            "query": " ".join(safe_query_str.split()).casefold(),
             "limit": query.limit,
             "rerank": query.use_reranker,
             "min_score": query.min_score,
@@ -146,7 +169,7 @@ class KnowledgeService:
             return response
 
         # Generate query dense and sparse embeddings
-        dense_vec, s_idx, s_val = await self.embedder.embed_query(query.query)
+        dense_vec, s_idx, s_val = await self.embedder.embed_query(safe_query_str)
 
         # Retrieve top candidates (fetch 2.5x limit to supply to reranker)
         candidate_limit = query.limit * 3 if query.use_reranker else query.limit
@@ -161,7 +184,7 @@ class KnowledgeService:
         # Apply reranker if requested
         if query.use_reranker and candidates:
             final_results = await self.reranker.rerank(
-                query=query.query,
+                query=safe_query_str,
                 candidates=candidates,
                 top_k=query.limit,
             )

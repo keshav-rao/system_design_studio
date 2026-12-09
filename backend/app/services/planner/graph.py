@@ -1,13 +1,18 @@
-"""LangGraph-driven planning workflow for DeepSeek-R1-Distill-Qwen-32B.
+"""LangGraph-driven planning workflow with integrated AI Guardrails.
 
 Orchestrates:
+0. Input Guardrails (normalization, injection/extraction/abuse checks)
 1. Evidence Retrieval (RAG from Qdrant)
-2. Catalog Grounding (Component specs and limits)
-3. Architecture Proposal Generation (DeepSeek-R1)
-4. Schema Validation & Reflection Retry Loop (up to 2 retries)
-5. Deterministic Validation (Pure rule checking)
+2. Retrieved Context Guardrails (untrusted boundary isolation & sanitization)
+3. Catalog Grounding (Component specs and limits)
+4. Architecture Proposal Generation (with 5-tier trust hierarchy prompt protection)
+5. Output Guardrails & Bounded Reflection Retry Loop
+6. Canonical Architecture IR Compilation & ADR Synthesis
+7. Deterministic Validation (Pure rule checking)
+8. Final Response & Architecture Safety Guardrails
 """
 
+import asyncio
 import json
 import logging
 import uuid
@@ -25,10 +30,17 @@ from app.schemas.architecture_ir import (
     IRConnection,
     ProtocolType,
 )
+from app.schemas.guardrails import (
+    GuardrailDecision,
+    GuardrailStage,
+)
 from app.schemas.knowledge import SearchQuery
 from app.schemas.planner import ArchitectureProposal, EvidenceLink
 from app.schemas.validator import DesignRequirements
 from app.services.catalog.catalog_service import CatalogService
+from app.services.guardrails.architecture_guard import ArchitectureGuard
+from app.services.guardrails.engine import GuardrailPolicyEngine, guardrails_engine
+from app.services.guardrails.rag_guard import RAGGuard
 from app.services.intelligence.adr_service import ADRService
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.platform_service import apply_choices
@@ -41,6 +53,7 @@ logger = logging.getLogger(__name__)
 class PlannerState(TypedDict, total=False):
     """Execution state passed through the LangGraph pipeline."""
 
+    correlation_id: str
     app_description: str
     planning_context: str
     project_id: str
@@ -59,6 +72,10 @@ class PlannerState(TypedDict, total=False):
     retry_count: int
     max_retries: int
     error_message: str | None
+    guardrail_blocked: bool
+    guardrail_decision: dict[str, Any] | None
+    guardrail_decisions: list[dict[str, Any]]
+    guardrail_report: dict[str, Any] | None
 
 
 class ArchitecturePlannerGraph:
@@ -70,35 +87,53 @@ class ArchitecturePlannerGraph:
         knowledge_service: KnowledgeService | None = None,
         catalog_service: CatalogService | None = None,
         validator_service: ValidatorService | None = None,
+        guardrails: GuardrailPolicyEngine | None = None,
     ) -> None:
         self.llm = llm_adapter
         self.knowledge = knowledge_service
         self.catalog = catalog_service
         self.validator = validator_service or ValidatorService()
         self.adr_service = ADRService()
+        self.guardrails = guardrails or guardrails_engine
         self.workflow = self._build_graph()
 
     def _build_graph(self) -> Any:
         workflow = StateGraph(PlannerState)
 
         # Register nodes
+        workflow.add_node("input_guardrails", self._input_guardrails_node)
         workflow.add_node("retrieve_evidence", self._retrieve_evidence_node)
+        workflow.add_node(
+            "retrieved_context_guardrails", self._retrieved_context_guardrails_node
+        )
         workflow.add_node("ground_catalog", self._ground_catalog_node)
         workflow.add_node("generate_proposal", self._generate_proposal_node)
         workflow.add_node("parse_and_validate", self._parse_and_validate_node)
         workflow.add_node("reflect_and_retry", self._reflect_and_retry_node)
         workflow.add_node("run_deterministic_validator", self._run_validator_node)
         workflow.add_node("compile_canonical_ir", self._compile_canonical_ir_node)
+        workflow.add_node(
+            "final_response_guardrails", self._final_response_guardrails_node
+        )
 
-        # Set entry point
-        workflow.set_entry_point("retrieve_evidence")
+        # Set entry point: Input Guardrails BEFORE any RAG/LLM work
+        workflow.set_entry_point("input_guardrails")
+        workflow.add_conditional_edges(
+            "input_guardrails",
+            self._check_input_decision,
+            {
+                "allowed": "retrieve_evidence",
+                "blocked": END,
+            },
+        )
 
-        # Linear flow to generation
-        workflow.add_edge("retrieve_evidence", "ground_catalog")
+        # RAG -> Context Guardrails -> Catalog -> Generation
+        workflow.add_edge("retrieve_evidence", "retrieved_context_guardrails")
+        workflow.add_edge("retrieved_context_guardrails", "ground_catalog")
         workflow.add_edge("ground_catalog", "generate_proposal")
         workflow.add_edge("generate_proposal", "parse_and_validate")
 
-        # Conditional branch on schema validity
+        # Conditional branch on Output Guardrails & schema validity
         workflow.add_conditional_edges(
             "parse_and_validate",
             self._check_schema_decision,
@@ -111,7 +146,8 @@ class ArchitecturePlannerGraph:
 
         workflow.add_edge("reflect_and_retry", "generate_proposal")
         workflow.add_edge("compile_canonical_ir", "run_deterministic_validator")
-        workflow.add_edge("run_deterministic_validator", END)
+        workflow.add_edge("run_deterministic_validator", "final_response_guardrails")
+        workflow.add_edge("final_response_guardrails", END)
 
         return workflow.compile()
 
@@ -119,8 +155,69 @@ class ArchitecturePlannerGraph:
     # Graph Nodes
     # -----------------------------------------------------------------------
 
+    async def _input_guardrails_node(self, state: PlannerState) -> dict[str, Any]:
+        """Validate user inputs before any retrieval or LLM invocation."""
+        corr_id = state.get("correlation_id") or self.guardrails.new_correlation_id()
+        decisions = list(state.get("guardrail_decisions") or [])
+
+        app_desc = state.get("app_description", "")
+        desc_decision = self.guardrails.check_input(
+            app_desc,
+            stage=GuardrailStage.INPUT,
+            correlation_id=corr_id,
+            raise_on_block=False,
+        )
+        decisions.append(desc_decision.model_dump(mode="json"))
+        if not desc_decision.allowed:
+            return {
+                "correlation_id": corr_id,
+                "guardrail_blocked": True,
+                "guardrail_decision": desc_decision.model_dump(mode="json"),
+                "guardrail_decisions": decisions,
+                "error_message": desc_decision.user_safe_message,
+                "is_valid": False,
+            }
+
+        sanitized_desc = desc_decision.sanitized_text or app_desc
+        planning_ctx = state.get("planning_context") or ""
+        sanitized_ctx = planning_ctx
+        if planning_ctx.strip():
+            ctx_decision = self.guardrails.check_input(
+                planning_ctx,
+                stage=GuardrailStage.REQUIREMENTS,
+                max_chars_override=self.guardrails.policy.max_discovery_context_chars,
+                correlation_id=corr_id,
+                raise_on_block=False,
+            )
+            decisions.append(ctx_decision.model_dump(mode="json"))
+            if not ctx_decision.allowed:
+                return {
+                    "correlation_id": corr_id,
+                    "guardrail_blocked": True,
+                    "guardrail_decision": ctx_decision.model_dump(mode="json"),
+                    "guardrail_decisions": decisions,
+                    "error_message": ctx_decision.user_safe_message,
+                    "is_valid": False,
+                }
+            sanitized_ctx = ctx_decision.sanitized_text or planning_ctx
+
+        return {
+            "correlation_id": corr_id,
+            "app_description": sanitized_desc,
+            "planning_context": sanitized_ctx,
+            "guardrail_blocked": False,
+            "guardrail_decisions": decisions,
+        }
+
+    @staticmethod
+    def _check_input_decision(state: PlannerState) -> str:
+        return "blocked" if state.get("guardrail_blocked") else "allowed"
+
     async def _retrieve_evidence_node(self, state: PlannerState) -> dict[str, Any]:
         """Query Qdrant for multi-aspect evidence chunks (architecture + scaling)."""
+        if state.get("guardrail_blocked"):
+            return {"retrieved_evidence": []}
+
         app_desc = state.get("app_description", "")
         requirements = state.get("requirements", {})
         evidence_list: list[dict[str, Any]] = []
@@ -170,20 +267,38 @@ class ArchitecturePlannerGraph:
 
         return {"retrieved_evidence": evidence_list[:8]}
 
+    async def _retrieved_context_guardrails_node(
+        self, state: PlannerState
+    ) -> dict[str, Any]:
+        """Sanitize and bound retrieved RAG evidence before prompt construction."""
+        corr_id = state.get("correlation_id") or self.guardrails.new_correlation_id()
+        decisions = list(state.get("guardrail_decisions") or [])
+        raw_evidence = list(state.get("retrieved_evidence") or [])
+        safe_evidence, rag_decision = self.guardrails.sanitize_rag_context(
+            raw_evidence, text_key="snippet", correlation_id=corr_id
+        )
+        decisions.append(rag_decision.model_dump(mode="json"))
+        return {
+            "retrieved_evidence": safe_evidence,
+            "guardrail_decisions": decisions,
+        }
+
     async def _ground_catalog_node(self, state: PlannerState) -> dict[str, Any]:
         """Fetch catalog components to ground the prompt."""
         return {"catalog_context": state.get("catalog_context", [])}
 
     async def _generate_proposal_node(self, state: PlannerState) -> dict[str, Any]:
-        """Prompt DeepSeek-R1-Distill-Qwen-32B for ArchitectureProposal JSON."""
+        """Prompt LLM with trust hierarchy boundaries for ArchitectureProposal JSON."""
+        corr_id = state.get("correlation_id") or self.guardrails.new_correlation_id()
         app_desc = state.get("app_description", "")
         reqs = state.get("requirements", {})
         evidence = state.get("retrieved_evidence", [])
         catalog = state.get("catalog_context", [])
         error_msg = state.get("error_message")
         planning_context = state.get("planning_context")
+        decisions = list(state.get("guardrail_decisions") or [])
 
-        system_prompt = (
+        system_instructions = (
             "You are a Principal Cloud Architect using System Design Studio. "
             "You MUST output ONLY a valid JSON object representing an "
             "ArchitectureProposal. Use only catalog slugs provided. Cite only "
@@ -192,51 +307,99 @@ class ArchitecturePlannerGraph:
             "Do not include conversational preamble or markdown codeblocks."
         )
 
-        prompt_lines = [
+        user_req_lines = [
             f"Design an architecture for the following system: {app_desc}",
             f"Non-Functional Requirements: {json.dumps(reqs)}",
             "Functional requirements: "
             + json.dumps(state.get("functional_requirements", [])),
         ]
         if planning_context:
-            prompt_lines.extend(["", planning_context])
-        prompt_lines.append("Grounding Evidence from Knowledge Base:")
-        for ev in evidence:
-            prompt_lines.append(
-                f"- evidence_id={ev.get('id')} [{ev.get('source_title')}]: "
-                f"{ev.get('snippet')}"
-            )
+            user_req_lines.extend(["", planning_context])
 
-        prompt_lines.append("\nAllowed Component Catalog Building Blocks:")
+        dev_lines = ["Allowed Component Catalog Building Blocks:"]
         for c in catalog:
-            prompt_lines.append(f"- {c}")
+            dev_lines.append(f"- {c}")
 
+        untrusted_rag_block = RAGGuard.format_untrusted_context_block(evidence)
+        correction_block = ""
         if error_msg:
-            prompt_lines.append(
-                f"\nIMPORTANT CORRECTION: Your previous output failed schema validation"
-                f" with error: {error_msg}. Ensure all required fields (title, summary,"
-                " nodes, edges, requirements, assumptions) are provided and nodes match"
-                " catalog slugs."
+            correction_block = (
+                "IMPORTANT CORRECTION: Your previous output failed validation "
+                f"with error: {error_msg}. Ensure all required fields (title, summary, "
+                "nodes, edges, requirements, assumptions) are provided, all edges "
+                "reference existing nodes, and nodes match catalog slugs."
             )
 
-        prompt = "\n".join(prompt_lines)
-        raw_output = await self.llm.generate(prompt=prompt, system_prompt=system_prompt)
-
-        return {"raw_llm_output": raw_output}
-
-    async def _parse_and_validate_node(self, state: PlannerState) -> dict[str, Any]:
-        """Parse JSON output from LLM into Pydantic model."""
-        raw_text = state.get("raw_llm_output", "") or ""
-        retry_count = state.get("retry_count", 0)
+        protected_sys, protected_prompt, prompt_decision = (
+            self.guardrails.build_protected_prompts(
+                system_instructions=system_instructions,
+                user_requirements_block="\n".join(user_req_lines),
+                developer_context_block="\n".join(dev_lines),
+                untrusted_rag_block=untrusted_rag_block,
+                correction_block=correction_block,
+                correlation_id=corr_id,
+            )
+        )
+        decisions.append(prompt_decision.model_dump(mode="json"))
 
         try:
-            parsed_json = json.loads(raw_text)
-            parsed_json["functional_requirements"] = state.get(
-                "functional_requirements", []
+            raw_output = await asyncio.wait_for(
+                self.llm.generate(
+                    prompt=protected_prompt, system_prompt=protected_sys
+                ),
+                timeout=self.guardrails.policy.llm_timeout_seconds,
             )
-            proposal = ArchitectureProposal.model_validate(parsed_json)
-            # Requirements are the reviewed project inputs. Generation may
-            # propose a design, but it cannot silently rewrite those inputs.
+        except TimeoutError:
+            logger.warning("LLM generation timed out (correlation_id=%s)", corr_id)
+            raw_output = ""
+
+        return {
+            "raw_llm_output": raw_output,
+            "guardrail_decisions": decisions,
+        }
+
+    async def _parse_and_validate_node(self, state: PlannerState) -> dict[str, Any]:
+        """Validate raw LLM output via OutputGuard before IR compilation."""
+        corr_id = state.get("correlation_id") or self.guardrails.new_correlation_id()
+        raw_text = state.get("raw_llm_output", "") or ""
+        retry_count = state.get("retry_count", 0)
+        decisions = list(state.get("guardrail_decisions") or [])
+
+        allowed_slugs = set(state.get("catalog_slugs", []))
+        valid_evidence_ids = {
+            str(item.get("id"))
+            for item in state.get("retrieved_evidence", [])
+            if item.get("id")
+        }
+
+        proposal, out_decision = self.guardrails.validate_planner_output(
+            raw_text,
+            allowed_slugs=allowed_slugs or None,
+            valid_evidence_ids=valid_evidence_ids,
+            expected_requirements=state.get("requirements", {}),
+            functional_requirements=state.get("functional_requirements", []),
+            retry_count=retry_count,
+            correlation_id=corr_id,
+        )
+        decisions.append(out_decision.model_dump(mode="json"))
+
+        if proposal is None or not out_decision.allowed:
+            logger.warning(
+                "ArchitectureProposal output guardrail rejected attempt %d (%s): %s",
+                retry_count + 1,
+                out_decision.reason_code,
+                out_decision.user_safe_message,
+            )
+            return {
+                "proposal": None,
+                "error_message": out_decision.user_safe_message,
+                "retry_count": retry_count + 1,
+                "guardrail_decision": out_decision.model_dump(mode="json"),
+                "guardrail_decisions": decisions,
+            }
+
+        try:
+            # Requirements are the reviewed project inputs; restore authoritatively.
             proposal.requirements = DesignRequirements.model_validate(
                 state.get("requirements", {})
             )
@@ -244,25 +407,14 @@ class ArchitecturePlannerGraph:
                 FunctionalRequirement.model_validate(item)
                 for item in state.get("functional_requirements", [])
             ]
-            # Before catalog grounding, so limits come from the chosen products.
+            # Apply deterministic platform choices before catalog grounding.
             apply_choices(proposal, state.get("platform_choices", {}))
-            allowed_slugs = set(state.get("catalog_slugs", []))
-            unknown_slugs = {node.slug for node in proposal.nodes} - allowed_slugs
-            if allowed_slugs and unknown_slugs:
-                raise ValueError(
-                    "Unknown component catalog slugs: "
-                    + ", ".join(sorted(unknown_slugs))
-                )
+
             catalog_by_slug = {
                 item["slug"]: item
                 for item in (
                     json.loads(entry) for entry in state.get("catalog_context", [])
                 )
-            }
-            valid_evidence_ids = {
-                str(item.get("id"))
-                for item in state.get("retrieved_evidence", [])
-                if item.get("id")
             }
             for node in proposal.nodes:
                 catalog_entry = catalog_by_slug.get(node.slug)
@@ -271,8 +423,6 @@ class ArchitecturePlannerGraph:
                     node.layer = catalog_entry["layer"]
                     node.protocols = list(catalog_entry.get("protocols") or [])
                     node.limits = dict(catalog_entry.get("limits") or {})
-                # Retain citations only when they came from this run's
-                # retrieval results; canned/mock output must not invent sources.
                 node.evidence_ids = [
                     evidence_id
                     for evidence_id in (node.evidence_ids or [])
@@ -285,10 +435,11 @@ class ArchitecturePlannerGraph:
             return {
                 "proposal": proposal.model_dump(),
                 "error_message": None,
+                "guardrail_decisions": decisions,
             }
         except Exception as e:
             logger.warning(
-                "ArchitectureProposal validation error on attempt %d: %s",
+                "ArchitectureProposal post-validation error on attempt %d: %s",
                 retry_count + 1,
                 e,
             )
@@ -296,28 +447,35 @@ class ArchitecturePlannerGraph:
                 "proposal": None,
                 "error_message": str(e),
                 "retry_count": retry_count + 1,
+                "guardrail_decisions": decisions,
             }
 
     def _check_schema_decision(self, state: PlannerState) -> str:
-        """Route to validator, retry loop, or failure."""
+        """Route to compiler, bounded retry loop, or failure."""
         if state.get("proposal") is not None:
             return "valid"
-        if state.get("retry_count", 0) <= state.get("max_retries", 2):
+        effective_max = max(
+            0, min(state.get("max_retries", 2), self.guardrails.policy.max_retries)
+        )
+        if state.get("retry_count", 0) <= effective_max:
             return "retry"
         return "failed"
 
     async def _reflect_and_retry_node(self, state: PlannerState) -> dict[str, Any]:
-        """Log retry attempt for LLM self-correction."""
+        """Log bounded retry attempt for LLM self-correction."""
+        effective_max = max(
+            0, min(state.get("max_retries", 2), self.guardrails.policy.max_retries)
+        )
         logger.info(
             "Retrying architecture generation (Attempt %d/%d). Error: %s",
             state.get("retry_count", 1),
-            state.get("max_retries", 2),
+            effective_max,
             state.get("error_message"),
         )
         return {}
 
     async def _run_validator_node(self, state: PlannerState) -> dict[str, Any]:
-        """Execute deterministic validator rules over the proposal."""
+        """Execute deterministic validator rules over the compiled IR."""
         ir_data = state.get("architecture_ir")
         if not ir_data:
             return {"validation_issues": [], "is_valid": False}
@@ -333,14 +491,13 @@ class ArchitecturePlannerGraph:
         }
 
     async def _compile_canonical_ir_node(self, state: PlannerState) -> dict[str, Any]:
-        """Synthesizes ADRs and compiles the canonical ArchitectureIR graph."""
+        """Synthesize ADRs and compile the canonical ArchitectureIR graph."""
         prop_data = state.get("proposal")
         if not prop_data:
             return {}
 
         proposal = ArchitectureProposal.model_validate(prop_data)
 
-        # Build IR components from proposal.nodes
         components: list[IRComponent] = []
         layout: dict[str, dict[str, float]] = {}
         for node in proposal.nodes:
@@ -371,7 +528,6 @@ class ArchitecturePlannerGraph:
             if node.position:
                 layout[node.id] = node.position
 
-        # Build IR connections from proposal.edges
         connections: list[IRConnection] = []
         for edge_index, edge in enumerate(proposal.edges):
             protocol_value = edge.protocol or ProtocolType.HTTP_REST.value
@@ -400,7 +556,6 @@ class ArchitecturePlannerGraph:
             layout_metadata=layout,
         )
 
-        # Synthesize ADRs using ADRService
         evidence_objs = [
             EvidenceLink.model_validate(e) for e in state.get("retrieved_evidence", [])
         ]
@@ -413,6 +568,76 @@ class ArchitecturePlannerGraph:
         return {
             "architecture_ir": ir.model_dump(mode="json"),
             "adrs": serialized_adrs,
+        }
+
+    async def _final_response_guardrails_node(
+        self, state: PlannerState
+    ) -> dict[str, Any]:
+        """Run architecture-specific safety guardrails and compile guardrail report."""
+        corr_id = state.get("correlation_id") or self.guardrails.new_correlation_id()
+        raw_decisions = list(state.get("guardrail_decisions") or [])
+        decisions = [GuardrailDecision.model_validate(d) for d in raw_decisions]
+
+        ir_data = state.get("architecture_ir")
+        prop_data = state.get("proposal")
+        if not ir_data or not prop_data:
+            report = self.guardrails.compile_report(
+                correlation_id=corr_id,
+                decisions=decisions,
+                retry_count=state.get("retry_count", 0),
+            )
+            return {"guardrail_report": report.model_dump(mode="json")}
+
+        ir = ArchitectureIR.model_validate(ir_data)
+        proposal = ArchitectureProposal.model_validate(prop_data)
+        allowed_slugs = set(state.get("catalog_slugs", []))
+        arch_decision = self.guardrails.validate_architecture(
+            ir.as_design_document(),
+            title=proposal.title,
+            summary=proposal.summary,
+            assumptions=proposal.assumptions,
+            architecture_ir=ir,
+            allowed_slugs=allowed_slugs or None,
+            correlation_id=corr_id,
+        )
+        decisions.append(arch_decision)
+        raw_decisions.append(arch_decision.model_dump(mode="json"))
+
+        issues_data = list(state.get("validation_issues") or [])
+        is_valid = bool(state.get("is_valid", False))
+        blocked = bool(state.get("guardrail_blocked", False))
+        error_msg = state.get("error_message")
+        final_decision = state.get("guardrail_decision")
+
+        if not arch_decision.allowed:
+            blocked = True
+            is_valid = False
+            error_msg = arch_decision.user_safe_message
+            final_decision = arch_decision.model_dump(mode="json")
+            blocker_issues = [
+                i.model_dump()
+                for i in ArchitectureGuard.to_validation_issues(arch_decision)
+            ]
+            issues_data.extend(blocker_issues)
+
+        report = self.guardrails.compile_report(
+            correlation_id=corr_id,
+            decisions=decisions,
+            verified_facts_count=len(proposal.evidence_links),
+            assumptions_count=len(proposal.assumptions),
+            recommendations_count=(
+                len(proposal.alternatives_considered) + len(state.get("adrs") or [])
+            ),
+            retry_count=state.get("retry_count", 0),
+        )
+        return {
+            "guardrail_blocked": blocked,
+            "guardrail_decision": final_decision,
+            "guardrail_decisions": raw_decisions,
+            "guardrail_report": report.model_dump(mode="json"),
+            "validation_issues": issues_data,
+            "is_valid": is_valid,
+            "error_message": error_msg,
         }
 
     # -----------------------------------------------------------------------
@@ -429,6 +654,7 @@ class ArchitecturePlannerGraph:
         catalog_context: list[dict[str, Any]] | None = None,
         functional_requirements: list[FunctionalRequirement] | None = None,
         platform_choices: dict[str, str] | None = None,
+        correlation_id: str | None = None,
     ) -> PlannerState:
         """Run the full LangGraph planning pipeline."""
         reqs_dict = (
@@ -436,8 +662,12 @@ class ArchitecturePlannerGraph:
             if requirements
             else DesignRequirements().model_dump()
         )
+        bounded_retries = max(
+            0, min(max_retries, self.guardrails.policy.max_retries)
+        )
 
         initial_state: PlannerState = {
+            "correlation_id": correlation_id or self.guardrails.new_correlation_id(),
             "app_description": app_description,
             "planning_context": planning_context or "",
             "project_id": str(project_id or uuid.UUID(int=0)),
@@ -458,8 +688,12 @@ class ArchitecturePlannerGraph:
             "validation_issues": [],
             "is_valid": False,
             "retry_count": 0,
-            "max_retries": max_retries,
+            "max_retries": bounded_retries,
             "error_message": None,
+            "guardrail_blocked": False,
+            "guardrail_decision": None,
+            "guardrail_decisions": [],
+            "guardrail_report": None,
         }
 
         final_state = await self.workflow.ainvoke(initial_state)

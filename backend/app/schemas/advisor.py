@@ -7,6 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.guardrails import GuardrailReport
 from app.schemas.planner import EvidenceLink
 
 
@@ -61,6 +62,7 @@ class AdvisorAskResponse(BaseModel):
     citations: list[EvidenceLink] = Field(default_factory=list)
     retrieval_mode: str = "rag_project_memory"
     entry_id: uuid.UUID | None = None
+    guardrail_report: GuardrailReport | None = None
 
 
 class AdvisorMemoryResponse(BaseModel):

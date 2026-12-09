@@ -12,6 +12,8 @@ from app.schemas.knowledge import (
     SearchResponse,
     SourceResponse,
 )
+from app.services.guardrails.engine import guardrails_engine
+from app.services.guardrails.exceptions import GuardrailError
 from app.services.knowledge.ingestion.pdf_parser import PDFParser
 from app.services.knowledge.service import KnowledgeService, get_knowledge_service
 
@@ -31,10 +33,12 @@ async def ingest_document(
 ) -> SourceResponse:
     try:
         return await service.ingest_document(request, db)
+    except GuardrailError:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Document ingestion failed: {e!s}",
+            detail="Document ingestion failed. Review the service logs and retry.",
         ) from e
 
 
@@ -56,6 +60,7 @@ async def upload_document(
 ) -> SourceResponse:
     content_bytes = await file.read()
     filename = file.filename or "uploaded_file"
+    guardrails_engine.check_upload(len(content_bytes), filename=filename)
     tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
 
     if filename.endswith(".pdf"):
@@ -107,10 +112,12 @@ async def search_knowledge(
 ) -> SearchResponse:
     try:
         return await service.search(query)
+    except GuardrailError:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Search failed: {e!s}",
+            detail="Search failed. Review the service logs and retry.",
         ) from e
 
 

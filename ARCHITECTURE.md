@@ -114,6 +114,8 @@ Use explicit collection/schema versioning when embedding model or vector dimensi
 
 The planner receives user requirements, retrieved evidence, and catalog facts. The catalog and deterministic rules are authoritative for component compatibility and limits; the LLM is a proposal generator, not the source of truth. Validate every generated response against Pydantic schemas, bound retries for malformed output, retain evidence IDs and assumptions, and run validator rules before returning a design.
 
+All AI entry and exit points are protected by the centralized guardrails layer (`backend/app/services/guardrails/`). See [docs/GUARDRAILS.md](docs/GUARDRAILS.md) for the threat model, 5-tier trust hierarchy, LangGraph guardrail integration, configuration, and limitations.
+
 Validator functions should be deterministic and independently unit-tested. A rule change should include a passing case and a failing case. Preserve the retrieval trace, selected chunk identifiers, model/provider identifiers, validator findings, and evaluation outcome with appropriate privacy controls.
 
 ## Latency and accuracy trade-offs

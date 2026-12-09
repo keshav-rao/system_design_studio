@@ -6,6 +6,7 @@ import re
 import httpx
 
 from app.core.config import settings
+from app.services.guardrails.audit import redact_sensitive_text
 from app.services.planner.providers.base import BaseLLMAdapter
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,9 @@ class OllamaAdapter(BaseLLMAdapter):
     ) -> None:
         self.base_url = (base_url or settings.LLM_BASE_URL).rstrip("/")
         self.model_name = model_name or settings.LLM_MODEL
-        self.timeout = timeout
+        self.timeout = (
+            timeout if timeout != 120.0 else settings.GUARDRAIL_LLM_TIMEOUT_SECONDS
+        )
 
     async def is_available(self) -> bool:
         """Check if Ollama service is reachable."""
@@ -68,6 +71,7 @@ class OllamaAdapter(BaseLLMAdapter):
             "stream": False,
             "options": {
                 "temperature": temperature,
+                "num_predict": settings.GUARDRAIL_MAX_OUTPUT_TOKENS,
             },
         }
 
@@ -84,7 +88,7 @@ class OllamaAdapter(BaseLLMAdapter):
                 "Ollama generation failed for model %s (%s). "
                 "Falling back to MockLLMAdapter for seamless offline development.",
                 self.model_name,
-                e,
+                redact_sensitive_text(str(e)),
             )
             from app.services.planner.providers.mock_adapter import MockLLMAdapter
 

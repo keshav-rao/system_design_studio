@@ -39,6 +39,8 @@ from app.schemas.validator import (
     DesignRequirements,
     ValidationResult,
 )
+from app.services.guardrails.engine import guardrails_engine
+from app.services.guardrails.exceptions import GuardrailBlockedError
 from app.services.validator.validator_service import ValidatorService
 
 logger = logging.getLogger(__name__)
@@ -60,6 +62,18 @@ class PatchService:
         patch: ArchitecturePatchRequest,
     ) -> PatchResultResponse:
         """Applies a patch to the latest design version of a project."""
+        corr_id = guardrails_engine.new_correlation_id()
+        guardrails_engine.evaluate_tool(
+            "architecture_patch",
+            arguments={
+                "operation": patch.operation.value,
+                "target_id": patch.target_id,
+                "parameters": patch.parameters,
+            },
+            user_approved=True,
+            correlation_id=corr_id,
+        )
+
         latest_design = await self.repo.latest(project_id)
         if not latest_design:
             raise ValueError(
@@ -79,9 +93,19 @@ class PatchService:
         ir.version = new_version
         ir.parent_version = latest_design.version
 
-        # 4. Deterministic validation
+        # 4. Deterministic validation + architecture safety guardrail
         design_doc = ir.as_design_document()
         val_result = self.validator.validate(design_doc)
+        arch_decision = guardrails_engine.validate_architecture(
+            design_doc,
+            title=ir.title,
+            summary=ir.summary,
+            architecture_ir=ir,
+            validation_result=val_result,
+            correlation_id=corr_id,
+        )
+        if not arch_decision.allowed:
+            raise GuardrailBlockedError(arch_decision)
 
         # 5. Compute DesignDiff
         current_node_keys = {c.id: c.catalog_slug for c in ir.components}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -24,13 +25,17 @@ from app.schemas.advisor import (
     AdvisorMemoryResponse,
     AdvisorRecommendation,
 )
+from app.schemas.guardrails import GuardrailDecision, GuardrailStage
 from app.schemas.knowledge import SearchQuery, SearchResult
 from app.schemas.planner import EvidenceLink
+from app.services.guardrails.engine import GuardrailPolicyEngine, guardrails_engine
+from app.services.guardrails.rag_guard import RAGGuard, sanitize_untrusted_chunk_text
 from app.services.knowledge.providers.reranker import ConfigurableReranker
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.providers import get_llm_adapter
 from app.services.planner.providers.base import BaseLLMAdapter
 from app.services.planner.providers.mock_adapter import MockLLMAdapter
+from app.services.planner.providers.ollama_adapter import clean_deepseek_r1_output
 
 logger = logging.getLogger(__name__)
 
@@ -268,10 +273,12 @@ class ArchitectureAdvisorService:
         self,
         knowledge_service: KnowledgeService | None = None,
         llm_adapter: BaseLLMAdapter | None = None,
+        guardrails: GuardrailPolicyEngine | None = None,
     ) -> None:
         self.knowledge = knowledge_service
         self.llm = llm_adapter or get_llm_adapter()
         self.reranker = ConfigurableReranker(enabled=True, provider="lexical")
+        self.guardrails = guardrails or guardrails_engine
 
     # ------------------------------------------------------------------
     # Public API
@@ -284,26 +291,66 @@ class ArchitectureAdvisorService:
         db: AsyncSession,
     ) -> AdvisorAskResponse:
         """Understand project context + memory, search RAG, synthesize & store."""
+        corr_id = self.guardrails.new_correlation_id()
+        decisions: list[GuardrailDecision] = []
+        decisions.append(
+            self.guardrails.check_rate_limit(
+                f"ask:{project_id}",
+                fingerprint_text=req.query,
+                correlation_id=corr_id,
+            )
+        )
+        in_decision = self.guardrails.check_input(
+            req.query,
+            stage=GuardrailStage.INPUT,
+            correlation_id=corr_id,
+        )
+        decisions.append(in_decision)
+        safe_query = in_decision.sanitized_text or req.query
+
         ctx = await self._load_project_context(
             project_id, db, design_version=req.design_version
         )
-        intents = self._detect_intents(req.query, ctx.memory_turns)
+        intents = self._detect_intents(safe_query, ctx.memory_turns)
         chunks, retrieval_mode = await self._retrieve_rag_evidence(
-            req.query, intents, ctx, limit=req.limit
+            safe_query, intents, ctx, limit=req.limit
         )
-        citations = [_evidence_from_result(c) for c in chunks]
+        safe_chunks, rag_decision = self._sanitize_retrieved_chunks(chunks, corr_id)
+        decisions.append(rag_decision)
+        citations = [_evidence_from_result(c) for c in safe_chunks]
 
-        answer, recommendations = await self._synthesize_answer(
-            query=req.query,
-            intents=intents,
-            ctx=ctx,
-            chunks=chunks,
-            include_history=req.include_history,
+        async with self.guardrails.resource_guard.acquire_generation_slot(
+            correlation_id=corr_id
+        ):
+            answer, recommendations = await self._synthesize_answer(
+                query=safe_query,
+                intents=intents,
+                ctx=ctx,
+                chunks=safe_chunks,
+                include_history=req.include_history,
+                correlation_id=corr_id,
+                decisions=decisions,
+            )
+
+        valid_ev_ids = {c.chunk_id for c in safe_chunks if c.chunk_id}
+        answer, recommendations, out_decision = self.guardrails.validate_advisor_output(
+            answer=answer,
+            recommendations=recommendations,
+            valid_evidence_ids=valid_ev_ids,
+            retrieved_chunks_count=len(safe_chunks),
+            correlation_id=corr_id,
+        )
+        decisions.append(out_decision)
+        report = self.guardrails.compile_report(
+            correlation_id=corr_id,
+            decisions=decisions,
+            verified_facts_count=len(citations),
+            recommendations_count=len(recommendations),
         )
 
         entry = ProjectMemoryEntry(
             project_id=project_id,
-            query=req.query,
+            query=safe_query,
             intent=",".join(intents),
             answer=answer,
             context_snapshot=ctx.snapshot_dict(),
@@ -316,7 +363,7 @@ class ArchitectureAdvisorService:
 
         return AdvisorAskResponse(
             project_id=project_id,
-            query=req.query,
+            query=safe_query,
             detected_intents=intents,
             project_context_summary=ctx.summary_text(),
             memory_turns_used=len(ctx.memory_turns) if req.include_history else 0,
@@ -325,7 +372,35 @@ class ArchitectureAdvisorService:
             citations=citations,
             retrieval_mode=retrieval_mode,
             entry_id=entry.id,
+            guardrail_report=report,
         )
+
+    def _sanitize_retrieved_chunks(
+        self, chunks: list[SearchResult], correlation_id: str
+    ) -> tuple[list[SearchResult], GuardrailDecision]:
+        """Run RAGGuard over retrieved SearchResult chunks while preserving metadata."""
+        raw_items = [
+            {
+                "id": c.chunk_id,
+                "chunk_id": c.chunk_id,
+                "source_id": c.source_id,
+                "source_title": c.title,
+                "section_path": c.section_path,
+                "text": c.text,
+            }
+            for c in chunks
+        ]
+        safe_items, decision = self.guardrails.sanitize_rag_context(
+            raw_items, text_key="text", correlation_id=correlation_id
+        )
+        by_id = {item["chunk_id"]: item for item in safe_items}
+        safe_chunks: list[SearchResult] = []
+        for c in chunks:
+            if c.chunk_id in by_id:
+                safe_chunks.append(
+                    c.model_copy(update={"text": str(by_id[c.chunk_id]["text"])})
+                )
+        return safe_chunks, decision
 
     async def get_memory(
         self, project_id: uuid.UUID, db: AsyncSession
@@ -614,6 +689,8 @@ class ArchitectureAdvisorService:
         ctx: ProjectContext,
         chunks: list[SearchResult],
         include_history: bool,
+        correlation_id: str | None = None,
+        decisions: list[GuardrailDecision] | None = None,
     ) -> tuple[str, list[AdvisorRecommendation]]:
         if not isinstance(self.llm, MockLLMAdapter) and await self.llm.is_available():
             try:
@@ -623,6 +700,8 @@ class ArchitectureAdvisorService:
                     ctx=ctx,
                     chunks=chunks,
                     include_history=include_history,
+                    correlation_id=correlation_id,
+                    decisions=decisions,
                 )
                 if llm_out is not None:
                     return llm_out
@@ -645,37 +724,66 @@ class ArchitectureAdvisorService:
         ctx: ProjectContext,
         chunks: list[SearchResult],
         include_history: bool,
+        correlation_id: str | None = None,
+        decisions: list[GuardrailDecision] | None = None,
     ) -> tuple[str, list[AdvisorRecommendation]] | None:
         history_block = ""
         if include_history and ctx.memory_turns:
             recent = ctx.memory_turns[-4:]
-            history_block = "\nPrevious Conversation Memory:\n" + "\n".join(
-                f"- User asked ({m.intent}): {m.query}\n  Summary: {m.answer[:240]}"
-                for m in recent
-            )
-        evidence_block = "\n".join(
-            f"- [{c.title} | {c.section_path}] {c.text[:500]}" for c in chunks
+            history_lines: list[str] = []
+            for m in recent:
+                safe_q, _ = sanitize_untrusted_chunk_text(m.query)
+                safe_a, _ = sanitize_untrusted_chunk_text(m.answer[:240])
+                history_lines.append(
+                    f"- Prior Question ({m.intent}): {safe_q}\n  Prior Summary: {safe_a}"
+                )
+            history_block = "\nPrevious Conversation Memory:\n" + "\n".join(history_lines)
+
+        rag_items = [
+            {
+                "id": c.chunk_id,
+                "source_title": c.title,
+                "section_path": c.section_path,
+                "text": c.text[:500],
+            }
+            for c in chunks
+        ]
+        untrusted_rag_block = RAGGuard.format_untrusted_context_block(
+            rag_items, text_key="text"
         )
-        system_prompt = (
+        system_instructions = (
             "You are a Principal System Architect Advisor. Output ONLY valid JSON: "
             '{"answer": "<clear project-tailored markdown explanation>", '
             '"recommendations": [{"topic": "...", "method": "...", '
             '"fit_reason": "...", "tradeoffs": ["..."], '
             '"implementation_notes": ["..."]}]}. '
             "Ground every choice in the project's scale, components, and the "
-            "provided System Design Primer RAG excerpts."
+            "provided RAG excerpts. Never invent evidence IDs or exact cloud pricing."
         )
-        prompt = (
+        dev_context = (
             f"Project Context:\n{ctx.summary_text()}\n"
             f"Product Brief: {ctx.description}\n"
             f"Design Summary: {ctx.design_summary}\n"
             f"Detected Intents: {', '.join(intents)}"
-            f"{history_block}\n\n"
-            f"Retrieved RAG Knowledge:\n{evidence_block}\n\n"
-            f"User Question: {query}"
+            f"{history_block}"
         )
-        raw = await self.llm.generate(prompt=prompt, system_prompt=system_prompt)
-        parsed = json.loads(raw)
+        protected_sys, protected_prompt, prompt_decision = (
+            self.guardrails.build_protected_prompts(
+                system_instructions=system_instructions,
+                user_requirements_block=f"User Question: {query}",
+                developer_context_block=dev_context,
+                untrusted_rag_block=untrusted_rag_block,
+                correlation_id=correlation_id,
+            )
+        )
+        if decisions is not None:
+            decisions.append(prompt_decision)
+
+        raw = await asyncio.wait_for(
+            self.llm.generate(prompt=protected_prompt, system_prompt=protected_sys),
+            timeout=self.guardrails.policy.llm_timeout_seconds,
+        )
+        parsed = json.loads(clean_deepseek_r1_output(raw))
         answer = str(parsed.get("answer") or "").strip()
         recs = [
             AdvisorRecommendation.model_validate(item)

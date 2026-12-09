@@ -5,6 +5,7 @@ import logging
 import httpx
 
 from app.core.config import settings
+from app.services.guardrails.audit import redact_sensitive_text
 from app.services.planner.providers.base import BaseLLMAdapter
 from app.services.planner.providers.ollama_adapter import clean_deepseek_r1_output
 
@@ -24,7 +25,9 @@ class VLLMAdapter(BaseLLMAdapter):
         self.base_url = (base_url or settings.LLM_BASE_URL).rstrip("/")
         self.model_name = model_name or settings.LLM_MODEL
         self.api_key = api_key or settings.LLM_API_KEY
-        self.timeout = timeout
+        self.timeout = (
+            timeout if timeout != 120.0 else settings.GUARDRAIL_LLM_TIMEOUT_SECONDS
+        )
 
     async def is_available(self) -> bool:
         """Check if vLLM server is responding."""
@@ -59,6 +62,7 @@ class VLLMAdapter(BaseLLMAdapter):
             "model": self.model_name,
             "messages": messages,
             "temperature": temperature,
+            "max_tokens": settings.GUARDRAIL_MAX_OUTPUT_TOKENS,
         }
 
         try:
@@ -72,7 +76,7 @@ class VLLMAdapter(BaseLLMAdapter):
             logger.warning(
                 "vLLM generation failed (%s). "
                 "Falling back to MockLLMAdapter for seamless offline development.",
-                e,
+                redact_sensitive_text(str(e)),
             )
             from app.services.planner.providers.mock_adapter import MockLLMAdapter
 

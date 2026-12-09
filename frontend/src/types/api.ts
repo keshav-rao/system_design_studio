@@ -189,6 +189,7 @@ export interface DesignVersionResponse {
   is_valid: boolean
   created_at: string
   affected_node_ids?: string[]
+  guardrail_report?: GuardrailReport | null
 }
 
 // ─── Canonical Architecture Intermediate Representation (Architecture IR v2.0) ─
@@ -510,6 +511,31 @@ export interface AdvisorMemoryEntryResponse {
   created_at: string
 }
 
+export interface GuardrailSafeFinding {
+  category: string
+  severity: 'blocker' | 'error' | 'warning' | 'info'
+  action: 'allow' | 'warn' | 'block' | 'sanitize' | 'require_approval'
+  reason_code: string
+  message: string
+  stage: string
+  evidence_ids: string[]
+  node_ids: string[]
+}
+
+export interface GuardrailReport {
+  correlation_id: string
+  status: 'allow' | 'warn' | 'block' | 'sanitize' | 'require_approval'
+  warnings_count: number
+  errors_count: number
+  sanitized: boolean
+  verified_facts_count: number
+  assumptions_count: number
+  recommendations_count: number
+  findings: GuardrailSafeFinding[]
+  stages_evaluated: string[]
+  retry_count: number
+}
+
 export interface AdvisorAskResponse {
   project_id: string
   query: string
@@ -521,6 +547,7 @@ export interface AdvisorAskResponse {
   citations: EvidenceLink[]
   retrieval_mode: string
   entry_id?: string | null
+  guardrail_report?: GuardrailReport | null
 }
 
 export interface AdvisorMemoryResponse {

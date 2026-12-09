@@ -3,13 +3,20 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, engine
 from app.core.redis import close_redis
+from app.services.guardrails.exceptions import (
+    GuardrailApprovalRequiredError,
+    GuardrailBlockedError,
+    GuardrailCapacityError,
+    GuardrailRateLimitError,
+)
 from app.services.pricing import sync as pricing_sync
 
 # Structured logging
@@ -82,3 +89,43 @@ async def root() -> dict[str, str]:
 
 # Include API v1 router
 app.include_router(api_router)
+
+
+@app.exception_handler(GuardrailBlockedError)
+async def guardrail_blocked_handler(
+    request: Request, exc: GuardrailBlockedError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={"detail": exc.decision.to_user_safe_error()},
+    )
+
+
+@app.exception_handler(GuardrailApprovalRequiredError)
+async def guardrail_approval_handler(
+    request: Request, exc: GuardrailApprovalRequiredError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_403_FORBIDDEN,
+        content={"detail": exc.decision.to_user_safe_error()},
+    )
+
+
+@app.exception_handler(GuardrailRateLimitError)
+async def guardrail_rate_limit_handler(
+    request: Request, exc: GuardrailRateLimitError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content={"detail": exc.decision.to_user_safe_error()},
+    )
+
+
+@app.exception_handler(GuardrailCapacityError)
+async def guardrail_capacity_handler(
+    request: Request, exc: GuardrailCapacityError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": exc.decision.to_user_safe_error()},
+    )
