@@ -62,6 +62,7 @@ class KnowledgeService:
             dense_dim=self.embedder.dense_dimension,
             url=settings.QDRANT_URL,
             local_path=settings.QDRANT_LOCAL_PATH,
+            api_key=settings.QDRANT_API_KEY,
         )
         self.reranker = reranker or build_reranker()
 

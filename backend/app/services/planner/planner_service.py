@@ -78,7 +78,12 @@ class PlannerService:
     # Projects CRUD
     # -----------------------------------------------------------------------
 
-    async def create_project(self, req: ProjectCreate, db: AsyncSession) -> Project:
+    async def create_project(
+        self,
+        req: ProjectCreate,
+        db: AsyncSession,
+        session_token_hash: str | None = None,
+    ) -> Project:
         """Create a new architecture design project."""
         name_dec = self.guardrails.check_input(req.name, stage=GuardrailStage.INPUT)
         safe_desc = req.description
@@ -88,14 +93,22 @@ class PlannerService:
             )
             safe_desc = desc_dec.sanitized_text or req.description
         return await ProjectRepository(db).create(
-            name_dec.sanitized_text or req.name, safe_desc
+            name_dec.sanitized_text or req.name,
+            safe_desc,
+            session_token_hash=session_token_hash,
         )
 
     async def list_projects(
-        self, db: AsyncSession, limit: int = 50, offset: int = 0
+        self,
+        db: AsyncSession,
+        limit: int = 50,
+        offset: int = 0,
+        session_token_hash: str | None = None,
     ) -> list[tuple[Project, int]]:
         """List projects with their design version counts."""
-        return await ProjectRepository(db).list_with_version_counts(limit, offset)
+        return await ProjectRepository(db).list_with_version_counts(
+            limit, offset, session_token_hash=session_token_hash
+        )
 
     async def get_project(
         self, project_id: uuid.UUID, db: AsyncSession

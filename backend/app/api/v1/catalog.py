@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.security import require_admin_access
 from app.schemas.catalog import (
     CompatibilityCheckResponse,
     CompatibilityEdgeCreate,
@@ -72,6 +73,7 @@ async def get_component(
 )
 async def create_component(
     comp_in: ComponentCreate,
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
 ) -> ComponentResponse:
     existing = await catalog_service.get_component_by_slug_or_id(db, comp_in.slug)
@@ -93,6 +95,7 @@ async def create_component(
 async def update_component(
     component_id: uuid.UUID,
     comp_in: ComponentUpdate,
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
 ) -> ComponentResponse:
     updated = await catalog_service.update_component(db, component_id, comp_in)
@@ -111,6 +114,7 @@ async def update_component(
 )
 async def delete_component(
     component_id: uuid.UUID,
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     deleted = await catalog_service.delete_component(db, component_id)
@@ -149,6 +153,7 @@ async def check_compatibility(
 )
 async def add_compatibility_edge(
     edge_in: CompatibilityEdgeCreate,
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
 ) -> CompatibilityEdgeResponse:
     edge = await catalog_service.add_compatibility_edge(db, edge_in)
@@ -164,6 +169,7 @@ async def seed_catalog(
     force: Annotated[
         bool, Query(description="If true, clears existing catalog prior to seeding")
     ] = False,
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, int]:
     return await catalog_service.seed_catalog(db, force=force)

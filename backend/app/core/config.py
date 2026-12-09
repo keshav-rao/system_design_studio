@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     )
 
     # Redis backs short-lived knowledge retrieval caching.
+    REDIS_ENABLED: bool = True
     REDIS_URL: str = "redis://localhost:6379/0"
     REDIS_CACHE_TTL_SECONDS: int = 300
 
@@ -85,6 +86,7 @@ class Settings(BaseSettings):
 
     # Qdrant Vector DB
     QDRANT_URL: str = "http://localhost:6333"
+    QDRANT_API_KEY: str | None = None
     QDRANT_GRPC_PORT: int = 6334
     QDRANT_COLLECTION: str = "knowledge_chunks_bge_m3"
     QDRANT_LOCAL_PATH: str = "./qdrant_storage"
@@ -123,6 +125,13 @@ class Settings(BaseSettings):
     # Automatic price synchronization (AWS, Azure and ECB need no key)
     PRICE_SYNC_ENABLED: bool = True
     GCP_BILLING_API_KEY: str | None = None
+
+    # Optional administrative API key for protected endpoints in production
+    ADMIN_API_KEY: str | None = None
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() == "production"
 
     # Logging
     LOG_LEVEL: str = "INFO"

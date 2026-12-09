@@ -142,7 +142,7 @@ async def source_status(db: AsyncSession, region: str) -> dict[str, Any]:
 
 async def ensure(db: AsyncSession, region: str) -> None:
     """Begin a sync if any source of this region is due. Safe to call often."""
-    if sync.running(region):
+    if not settings.PRICE_SYNC_ENABLED or sync.running(region):
         return
     for j in sync.jobs_for(region):
         if sync.due(await db.get(PriceSync, (j.provider, j.service, j.region))):

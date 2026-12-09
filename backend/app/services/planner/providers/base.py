@@ -3,6 +3,10 @@
 from abc import ABC, abstractmethod
 
 
+class LLMProviderError(RuntimeError):
+    """Raised when an external LLM inference provider fails."""
+
+
 class BaseLLMAdapter(ABC):
     """Abstract interface for LLM providers (DeepSeek-R1-Distill-Qwen-32B)."""
 

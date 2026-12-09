@@ -32,11 +32,17 @@ class CanvasRepository:
         )
         return {row[0]: row[1] for row in (await self.db.execute(stmt)).all()}
 
-    async def create(self, req: CanvasSave) -> tuple[Project, ProjectCanvas]:
+    async def create(
+        self, req: CanvasSave, session_token_hash: str | None = None
+    ) -> tuple[Project, ProjectCanvas]:
         """New project and its canvas in one transaction."""
         user = await ProjectRepository(self.db).get_or_create_default_user()
         project = Project(
-            id=uuid.uuid4(), user_id=user.id, name=req.name, status="designed"
+            id=uuid.uuid4(),
+            user_id=user.id,
+            session_token_hash=session_token_hash,
+            name=req.name,
+            status="designed",
         )
         self.db.add(project)
         await self.db.flush()
