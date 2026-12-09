@@ -1,6 +1,7 @@
 // A person's own changes to the schema boxes. Edits are applied to the schema itself, so the
 // board, SQL, exports and agent package all show the same thing.
 import { shapeOf, type DiagramEdge, type DiagramNode } from '../diagram/model.ts'
+import type { LldAttribute, LldClass, LldMethod, LldModel, LldStereotype } from '../lld/lldModel.ts'
 import { engineOf, parseEnvelope, type Column, type SchemaModel, type StoreCard } from './schemaModel.ts'
 
 export type ColumnText = { name: string; native: string; pk: boolean; unique: boolean; nullable: boolean; indexed: boolean; ref?: string; options?: string[] }
@@ -10,6 +11,7 @@ export type Content =
   | { kind: 'event'; name: string; topic: string; key: string; broker: string; producers: string[]; consumers: string[]; fields: FieldText[] }
   | { kind: 'api'; service: string; endpoints: { method: string; path: string; request: string; response: string }[] }
   | { kind: 'store'; store: string; type: StoreCard['kind']; title: string; rows: [string, string, string][] }
+  | { kind: 'lld'; name: string; stereotype: LldStereotype; pattern: string; module: string; notes: string; attributes: LldAttribute[]; methods: LldMethod[] }
   | { kind: 'note'; title: string; text: string }
   | { kind: 'frame'; title: string; why: string }
   | { kind: 'why'; text: string }
@@ -57,11 +59,29 @@ export function cleanContent(value: unknown): Content | null {
       return [{ name, native: isType(native) ? native : 'text', pk: o.pk === true, unique: o.unique === true, nullable: o.nullable === true && o.pk !== true, indexed: o.indexed === true, ...(str(o.ref, 60) ? { ref: str(o.ref, 60) } : {}), ...(list(o.options).length ? { options: list(o.options, 40).map(p => str(p, 60)).filter(Boolean) } : {}) }]
     })
   }
+  const LLD_STEREOTYPES: LldStereotype[] = ['interface', 'service', 'repository', 'entity', 'strategy', 'enum', 'controller']
+  const vis = (x: unknown): '+' | '-' | '#' => (x === '+' || x === '-' || x === '#' ? x : '+')
   switch (v.kind) {
     case 'table': return { kind: 'table', name: str(v.name, 60) || 'untitled', context: str(v.context, 60).replace(/\|/g, '/') || 'General', owner: str(v.owner), store: str(v.store), columns: columns(v.columns) }
     case 'event': return { kind: 'event', name: str(v.name, 60) || 'Untitled', topic: str(v.topic, 80), key: str(v.key, 60), broker: str(v.broker), producers: list(v.producers).map(x => str(x)), consumers: list(v.consumers).map(x => str(x)), fields: columns(v.fields).map(({ name, native, nullable }) => ({ name, native, nullable })) }
     case 'api': return { kind: 'api', service: str(v.service), endpoints: list(v.endpoints).map(e => { const o = (e ?? {}) as Record<string, unknown>; return { method: METHODS.includes(String(o.method)) ? String(o.method) : 'GET', path: str(o.path) || '/', request: str(o.request, 300) || '-', response: str(o.response, 300) || '204 No Content' } }) }
     case 'store': return { kind: 'store', store: str(v.store), type: (['cache', 'files', 'index', 'warehouse'] as const).find(t => t === v.type) ?? 'cache', title: str(v.title, 80) || 'Untitled', rows: list(v.rows).map(r => [0, 1, 2].map(i => str(list(r)[i], 160)) as [string, string, string]).filter(r => r.some(Boolean)) }
+    case 'lld': return {
+      kind: 'lld',
+      name: str(v.name, 60) || 'CustomService',
+      stereotype: LLD_STEREOTYPES.find(s => s === v.stereotype) ?? 'service',
+      pattern: str(v.pattern, 80) || 'Service Layer',
+      module: str(v.module, 80) || 'domain',
+      notes: typeof v.notes === 'string' ? v.notes.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, 800) : '',
+      attributes: list(v.attributes, 30).map(a => {
+        const o = (a ?? {}) as Record<string, unknown>
+        return { visibility: vis(o.visibility), name: str(o.name, 60) || 'field', type: str(o.type, 80) || 'string' }
+      }),
+      methods: list(v.methods, 30).map(m => {
+        const o = (m ?? {}) as Record<string, unknown>
+        return { visibility: vis(o.visibility), signature: str(o.signature, 120) || 'execute()', returnType: str(o.returnType, 80) || 'void' }
+      }),
+    }
     case 'note': return { kind: 'note', title: str(v.title, 120) || 'Note', text: typeof v.text === 'string' ? v.text.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, 4000) : '' }
     case 'frame': return { kind: 'frame', title: str(v.title, 120) || 'Untitled', why: str(v.why, 600) }
     case 'why': return { kind: 'why', text: str(v.text, 600) }
@@ -199,12 +219,22 @@ export function chipOf(id: string): { event: string; side: 'producers' | 'consum
   return m ? { event: m[1], side: m[2] === 'from' ? 'producers' : 'consumers', node: m[3] } : null
 }
 
-export type AddKind = 'table' | 'event' | 'api' | 'store' | 'note'
+export type AddKind = 'lld' | 'table' | 'event' | 'api' | 'store' | 'note'
 /** A new box with sensible contents, or the reason it cannot be added yet. */
 export function newContent(kind: AddKind, nodes: DiagramNode[], schema: SchemaModel): Content | string {
   const of = (...k: string[]) => nodes.filter(n => k.includes(shapeOf(n)))
   const service = of('vm', 'worker')[0] ?? nodes[0]
   switch (kind) {
+    case 'lld': return {
+      kind,
+      name: 'CustomService',
+      stereotype: 'service',
+      pattern: 'Strategy + Repository',
+      module: 'domain',
+      notes: 'Single-responsibility domain service orchestrating business rules.',
+      attributes: [{ visibility: '-', name: 'repository', type: 'IRepository' }],
+      methods: [{ visibility: '+', signature: 'execute(cmd: Command)', returnType: 'Result' }],
+    }
     case 'table': {
       const store = Object.keys(schema.engines)[0]
       if (!store || !service) return 'Add a database component to the diagram first; a table needs a place to live.'
@@ -233,3 +263,54 @@ export function newContent(kind: AddKind, nodes: DiagramNode[], schema: SchemaMo
 }
 
 export const edgeKey = (e: DiagramEdge, i: number) => e.id ?? `e${i}`
+
+/** Apply user edits (updates, deletions, hand-added classes) onto a derived LLD model. */
+export function applyLldEdits(base: LldModel, edits: Edits): LldModel {
+  const clean = cleanEdits(edits)
+  const classes: LldClass[] = base.classes.flatMap(cls => {
+    if (clean[cls.id] === null) return []
+    const e = clean[cls.id]
+    if (e?.kind !== 'lld') return [cls]
+    return [{
+      ...cls,
+      name: e.name,
+      stereotype: e.stereotype,
+      pattern: e.pattern,
+      module: e.module,
+      notes: e.notes,
+      attributes: e.attributes,
+      methods: e.methods,
+    }]
+  })
+  for (const [id, c] of Object.entries(clean)) {
+    if (!id.startsWith('new:') || c?.kind !== 'lld') continue
+    classes.push({
+      id,
+      name: c.name,
+      stereotype: c.stereotype,
+      pattern: c.pattern,
+      module: c.module,
+      notes: c.notes,
+      attributes: c.attributes,
+      methods: c.methods,
+      proposed: true,
+    })
+  }
+  const active = new Set(classes.map(c => c.id))
+  const relations = base.relations.filter(rel => active.has(rel.from) && active.has(rel.to))
+  return { ...base, classes, relations }
+}
+
+export function lldContentOf(id: string, lld: LldModel): Content | null {
+  const c = lld.classes.find(x => x.id === id)
+  return c ? {
+    kind: 'lld',
+    name: c.name,
+    stereotype: c.stereotype,
+    pattern: c.pattern,
+    module: c.module,
+    notes: c.notes,
+    attributes: c.attributes,
+    methods: c.methods,
+  } : null
+}

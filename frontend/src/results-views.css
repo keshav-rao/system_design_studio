@@ -36,3 +36,18 @@
 .advisor-rec-card p{margin:0;font-size:11px;line-height:1.6;color:#b8c8d2}
 .advisor-rec-card ul{margin:0;padding-left:16px;display:grid;gap:5px;font-size:11px;line-height:1.55;color:#9bb0bc}
 .advisor-rec-card small{font-size:10px;line-height:1.5;color:#8aa2b0;border-top:1px solid #223542;padding-top:8px}
+.lld-view .lld-section{margin-top:22px;display:grid;gap:12px}
+.lld-view .lld-section h3{margin:0;font-size:15px;color:#e6f2f6}
+.lld-table-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.lld-table-head .sheet-tabs{margin:0}
+.lld-cell-list{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+.lld-cell-list code{font-size:11px;color:#d6e4eb;white-space:nowrap}
+.lld-muted-code{font-size:10px;color:#7f9aa7}
+.lld-badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;border:1px solid #2d4655;background:#10222d;color:#8fd9c4}
+.lld-badge-interface{border-color:#2563eb66;background:#1e3a8a33;color:#93c5fd}
+.lld-badge-strategy{border-color:#7c3aed66;background:#4c1d9533;color:#c4b5fd}
+.lld-badge-service{border-color:#05966966;background:#064e3b33;color:#6ee7b7}
+.lld-badge-controller{border-color:#0284c766;background:#0c4a6e33;color:#7dd3fc}
+.lld-badge-repository{border-color:#ea580c66;background:#7c2d1233;color:#fdba74}
+.lld-badge-entity{border-color:#ca8a0466;background:#713f1233;color:#fde047}
+.lld-badge-enum{border-color:#db277766;background:#83184333;color:#f9a8d4}

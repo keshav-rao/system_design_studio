@@ -122,3 +122,104 @@ export async function svgToPng(svg: string): Promise<Blob> {
     URL.revokeObjectURL(url)
   }
 }
+
+export async function svgToJpg(svg: string): Promise<Blob> {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const scale = Math.min(2, 8000 / Math.max(img.width, img.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.width * scale)
+    canvas.height = Math.round(img.height * scale)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas is unavailable')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return await new Promise((resolve, reject) =>
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('JPG export failed'))), 'image/jpeg', 0.94))
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export function renderHtmlReport(opts: {
+  title: string
+  version: number
+  lldSvg: string
+  architectureSvg: string
+  lldClasses: { name: string; stereotype: string; pattern: string; module: string; attributes: string[]; methods: string[]; notes: string }[]
+  nodes: { label: string; slug: string; layer: string; description: string }[]
+}): string {
+  const rows = opts.lldClasses.map(c => `<tr>
+    <td><code>${esc(c.name)}</code></td>
+    <td>«${esc(c.stereotype)}»</td>
+    <td>${esc(c.pattern)}<br><small>${esc(c.module)}</small></td>
+    <td><pre>${esc(c.attributes.join('\n') || '—')}</pre></td>
+    <td><pre>${esc(c.methods.join('\n') || '—')}</pre></td>
+    <td>${esc(c.notes)}</td>
+  </tr>`).join('')
+  const compRows = opts.nodes.map(n => `<tr>
+    <td><b>${esc(n.label)}</b></td>
+    <td>${esc(n.layer)}</td>
+    <td><code>${esc(n.slug)}</code></td>
+    <td>${esc(n.description || '—')}</td>
+  </tr>`).join('')
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${esc(opts.title)} — System Design Export</title>
+<style>
+  body{margin:0;padding:32px;font-family:Inter,system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.5}
+  main{max-width:1280px;margin:0 auto;display:grid;gap:28px}
+  header{border-bottom:2px solid #e2e8f0;padding-bottom:14px}
+  header h1{margin:0 0 4px;font-size:26px}
+  header p{margin:0;color:#475569;font-size:13px}
+  section{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  h2{margin:0 0 14px;font-size:17px;color:#0f172a}
+  .svg-wrap{overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fff}
+  .svg-wrap svg{max-width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+  th{background:#f1f5f9;font-weight:600;color:#334155}
+  pre{margin:0;font:11.5px ui-monospace,Consolas,monospace;white-space:pre-wrap}
+  code{font:12px ui-monospace,Consolas,monospace;color:#0f766e}
+  small{color:#64748b}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>${esc(opts.title)}</h1>
+    <p>System Design Studio Export · Design v${opts.version} · Generated ${new Date().toISOString().slice(0, 10)}</p>
+  </header>
+  <section>
+    <h2>1. Low-Level Design (UML Class Diagram)</h2>
+    <div class="svg-wrap">${opts.lldSvg}</div>
+  </section>
+  <section>
+    <h2>2. Technical LLD Specification Table</h2>
+    <table>
+      <thead><tr><th>Class / Interface</th><th>Stereotype</th><th>Pattern &amp; Module</th><th>Attributes</th><th>Methods</th><th>Concurrency &amp; SOLID Notes</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </section>
+  <section>
+    <h2>3. High-Level System Architecture (HLD)</h2>
+    <div class="svg-wrap">${opts.architectureSvg}</div>
+  </section>
+  <section>
+    <h2>4. Architecture Components</h2>
+    <table>
+      <thead><tr><th>Component</th><th>Layer</th><th>Technology</th><th>Responsibility</th></tr></thead>
+      <tbody>${compRows}</tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>`
+}

@@ -58,6 +58,7 @@ export function whyConnection(e: DiagramEdge, s: DiagramNode, t: DiagramNode, sc
 }
 
 export const SHEET_WHY = {
+  lld: { title: '0. Low-level design (UML)', why: 'Shows object-oriented classes, interfaces, design patterns, and SOLID boundaries derived from the services above so engineers can implement each module cleanly.' },
   connections: { title: 'Connections explained', why: 'The numbers match the numbers on the arrows above. Read this to learn what each arrow does and why it is needed.' },
   data: { title: '1. Data model', why: 'Shows every table, who owns it and how tables relate. It is here so that nobody stores the same fact in two places, and so the database can be created correctly the first time.' },
   events: { title: '2. Event contracts', why: 'Shows what services announce to each other and who listens. It is here because senders and receivers are built separately and must agree on the exact fields.' },

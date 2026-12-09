@@ -2,7 +2,11 @@
 import { Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { nodeName, shapeOf, type DiagramNode } from '../diagram/model.ts'
+import type { LldStereotype } from '../lld/lldModel.ts'
 import { isType, METHODS, type Content } from '../schema/edits.ts'
+
+const LLD_STEREOTYPES: LldStereotype[] = ['service', 'controller', 'interface', 'strategy', 'repository', 'entity', 'enum']
+const LLD_VIS: ('+' | '-' | '#')[] = ['-', '+', '#']
 
 export type ConnectionRow = { id: string; number: number; title: string; carries: string; why: string }
 type Props = {
@@ -100,6 +104,35 @@ export function BoxEditor({ title, content: c, rows, nodes, tables, edited, focu
         {c.rows.map((r, i) => <div className="box-row" key={i}><div className="box-line"><Text label="Name" value={r[0]} invalid={required('The name')} onCommit={v => onChange({ ...c, rows: c.rows.map((x, k) => k === i ? [v.trim(), x[1], x[2]] : x) })} /><Remove what={`row ${r[0]}`} onClick={() => onChange({ ...c, rows: without(c.rows, i) })} /></div>
           <Text label="Content or type" value={r[1]} onCommit={v => onChange({ ...c, rows: c.rows.map((x, k) => k === i ? [x[0], v.trim(), x[2]] : x) })} /><Text label="Rule or remark" value={r[2]} onCommit={v => onChange({ ...c, rows: c.rows.map((x, k) => k === i ? [x[0], x[1], v.trim()] : x) })} /></div>)}
         <Add onClick={() => onChange({ ...c, rows: [...c.rows, ['new_item', '', '']] })}>Add row</Add></>}
+      {c?.kind === 'lld' && <>
+        <label className="box-field"><span>Class / Interface name</span><Text label="Class name" value={c.name} invalid={required('Class name')} onCommit={v => onChange({ ...c, name: v.trim() })} /></label>
+        <label className="box-field"><span>Stereotype</span><select value={c.stereotype} onChange={e => onChange({ ...c, stereotype: e.target.value as LldStereotype })}>{LLD_STEREOTYPES.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
+        <label className="box-field"><span>Design pattern</span><Text label="Design pattern" value={c.pattern} onCommit={v => onChange({ ...c, pattern: v.trim() })} /></label>
+        <label className="box-field"><span>Module</span><Text label="Module" value={c.module} onCommit={v => onChange({ ...c, module: v.trim() })} /></label>
+        <label className="box-field"><span>Concurrency &amp; SOLID notes</span><Text area label="Notes" value={c.notes} onCommit={v => onChange({ ...c, notes: v })} /></label>
+        <h4>Attributes</h4>
+        {c.attributes.map((a, i) => <div className="box-row" key={i}>
+          <div className="box-line">
+            <select aria-label="Visibility" className="box-method" value={a.visibility} onChange={e => onChange({ ...c, attributes: replace(c.attributes, i, { visibility: e.target.value as '+' | '-' | '#' }) })}>{LLD_VIS.map(v => <option key={v} value={v}>{v}</option>)}</select>
+            <Text label="Attribute name" value={a.name} invalid={required('Attribute name')} onCommit={v => onChange({ ...c, attributes: replace(c.attributes, i, { name: v.trim() }) })} />
+            <Remove what={`attribute ${a.name}`} onClick={() => onChange({ ...c, attributes: without(c.attributes, i) })} />
+          </div>
+          <Text label="Type" value={a.type} onCommit={v => onChange({ ...c, attributes: replace(c.attributes, i, { type: v.trim() || 'string' }) })} />
+        </div>)}
+        <Add onClick={() => onChange({ ...c, attributes: [...c.attributes, { visibility: '-', name: fresh(c.attributes.map(x => x.name), 'field'), type: 'string' }] })}>Add attribute</Add>
+        {c.stereotype !== 'enum' && <>
+          <h4>Methods</h4>
+          {c.methods.map((m, i) => <div className="box-row" key={i}>
+            <div className="box-line">
+              <select aria-label="Visibility" className="box-method" value={m.visibility} onChange={e => onChange({ ...c, methods: replace(c.methods, i, { visibility: e.target.value as '+' | '-' | '#' }) })}>{LLD_VIS.map(v => <option key={v} value={v}>{v}</option>)}</select>
+              <Text label="Signature" value={m.signature} invalid={required('Signature')} onCommit={v => onChange({ ...c, methods: replace(c.methods, i, { signature: v.trim() }) })} />
+              <Remove what={`method ${m.signature}`} onClick={() => onChange({ ...c, methods: without(c.methods, i) })} />
+            </div>
+            <Text label="Return type" value={m.returnType} onCommit={v => onChange({ ...c, methods: replace(c.methods, i, { returnType: v.trim() || 'void' }) })} />
+          </div>)}
+          <Add onClick={() => onChange({ ...c, methods: [...c.methods, { visibility: '+', signature: 'handle(cmd: Command)', returnType: 'Result' }] })}>Add method</Add>
+        </>}
+      </>}
       {c?.kind === 'note' && <><label className="box-field"><span>Title</span><Text label="Title" value={c.title} invalid={required('The title')} onCommit={v => onChange({ ...c, title: v.trim() })} /></label><label className="box-field"><span>Text</span><Text area label="Text" value={c.text} onCommit={v => onChange({ ...c, text: v })} /></label></>}
       {c?.kind === 'frame' && <><label className="box-field"><span>Title</span><Text label="Title" value={c.title} invalid={required('The title')} onCommit={v => onChange({ ...c, title: v.trim() })} /></label><label className="box-field"><span>Why it’s here</span><Text area label="Why it is here" value={c.why} onCommit={v => onChange({ ...c, why: v.trim() })} /></label></>}
       {rows?.map(r => <div className="box-row" key={r.id}><div className="box-line"><span className="box-name"><b>{r.number}.</b> {r.title}</span><Remove what={`connection ${r.number} and its arrow`} onClick={() => onDeleteConnection(r.id)} /></div>

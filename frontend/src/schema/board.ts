@@ -5,12 +5,13 @@ import { edgeText, FLOWS, flowOf, nodeName, protocolTag, shapeOf, wrapText, type
 import { apiCards, CHIP_H, CHIP_W, chip, contextSvg, eventCard, EVENT_W, fit, INK, layoutErd, mark, MUTED, RULE, storeCards, t, tableSvg, type Card } from './schemaSvg.ts'
 import { COST_W, costCards } from '../cost/costCards.ts'
 import type { CostReport, Currency } from '../cost/model.ts'
+import { LLD_DEFS } from '../lld/lldSvg.ts'
 import type { SchemaModel } from './schemaModel.ts'
 import { SHEET_WHY, whyConnection, type SheetId } from './why.ts'
 
 export interface BoardBox { id: string; frame: string; label: string; x: number; y: number; width: number; height: number; svg: string; fixed?: boolean; numbers?: number[] }
 export interface BoardFrame { id: string; sheet: SheetId; title: string; why: string; x: number; y: number; width: number; height: number }
-export interface BoardLink { id: string; from: string; to: string; points: Point[]; color: string; dash: string; feet?: { one: boolean; optional: boolean } }
+export interface BoardLink { id: string; from: string; to: string; points: Point[]; color: string; dash: string; feet?: { one: boolean; optional: boolean }; markerEnd?: string; markerStart?: string; label?: string }
 export interface Board { frames: BoardFrame[]; boxes: BoardBox[]; links: BoardLink[]; width: number; height: number }
 
 const PAD = 40
@@ -252,7 +253,11 @@ export function linksSvg(links: BoardLink[]): string {
     const n = l.points.length
     const path = l.points.map((p, i) => `${i ? 'L' : 'M'}${r(p.x)} ${r(p.y)}`).join('')
     const end = l.feet ? mark(l.points[0], l.points[1], false, l.feet.optional) + mark(l.points[n - 1], l.points[n - 2], !l.feet.one, true) : ''
-    return `<g><path d="${path}" fill="none" stroke="${l.color}" stroke-width="1.3"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''}${l.feet ? '' : ' marker-end="url(#board-arrow)"'}/>${end}</g>`
+    const markerEnd = l.markerEnd ? ` marker-end="${l.markerEnd}"` : l.feet ? '' : ' marker-end="url(#board-arrow)"'
+    const markerStart = l.markerStart ? ` marker-start="${l.markerStart}"` : ''
+    const mid = l.points[Math.floor(n / 2)]
+    const label = l.label && mid ? `<rect x="${r(mid.x - 32)}" y="${r(mid.y - 8)}" width="64" height="15" rx="3" fill="#fff" fill-opacity=".92"/><text x="${r(mid.x)}" y="${r(mid.y + 3)}" text-anchor="middle" font-size="9.5" fill="${l.color}">${esc(fit(l.label, 14))}</text>` : ''
+    return `<g><path d="${path}" fill="none" stroke="${l.color}" stroke-width="1.3"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''}${markerStart}${markerEnd}/>${end}${label}</g>`
   }).join('')
 }
 export const BOARD_DEFS = `<defs><marker id="board-arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L10 5L0 9z" fill="${FLOWS.event.color}"/></marker></defs>`
@@ -263,17 +268,26 @@ export function frameSvg(f: BoardFrame): string {
     + frameLines(f).map((l, i) => t(24, 58 + i * 16, l, 12.5, `fill="${MUTED}"`)).join('')
 }
 
-/** Architecture above, every schema box below: one picture of the whole board. */
-export function boardSvg(architecture: string, board: Board, moved: Record<string, Spot>): string {
+/** LLD above (optional), architecture in the middle, every schema box below: one picture of the whole board. */
+export function boardSvg(architecture: string, board: Board, moved: Record<string, Spot>, lldBoard?: Board | null): string {
   const [, aw, ah] = /width="([\d.]+)" height="([\d.]+)"/.exec(architecture)!.map(Number)
-  const p = placeBoard(board, moved)
-  const all = [...p.frames, ...p.boxes]
-  const left = Math.min(...all.map(b => b.x))
-  const top = Math.min(...all.map(b => b.y))
-  const right = Math.max(...all.map(b => b.x + b.width))
-  const bottom = Math.max(...all.map(b => b.y + b.height))
-  const width = Math.ceil(Math.max(aw, right - left) + 80)
-  const height = Math.ceil(ah + (bottom - top) + 160)
   const at = (b: { x: number; y: number }, svg: string) => `<g transform="translate(${r(b.x)} ${r(b.y)})">${svg}</g>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter, Roboto, Helvetica, Arial, sans-serif">${BOARD_DEFS}<rect width="100%" height="100%" fill="#fff"/><g transform="translate(40 40)">${architecture}</g><g transform="translate(${r(40 - left)} ${r(ah + 120 - top)})">${p.frames.map(f => at(f, frameSvg(f))).join('')}${p.boxes.map(b => at(b, b.svg)).join('')}${linksSvg(p.links)}</g></svg>`
+  const renderSection = (src: Board) => {
+    const p = placeBoard(src, moved)
+    const all = [...p.frames, ...p.boxes]
+    if (!all.length) return null
+    const left = Math.min(...all.map(b => b.x))
+    const top = Math.min(...all.map(b => b.y))
+    const right = Math.max(...all.map(b => b.x + b.width))
+    const bottom = Math.max(...all.map(b => b.y + b.height))
+    const content = `${p.frames.map(f => at(f, frameSvg(f))).join('')}${p.boxes.map(b => at(b, b.svg)).join('')}${linksSvg(p.links)}`
+    return { left, top, width: right - left, height: bottom - top, content }
+  }
+  const topSec = lldBoard?.frames.length ? renderSection(lldBoard) : null
+  const botSec = board.frames.length ? renderSection(board) : null
+  const archY = topSec ? 40 + topSec.height + 80 : 40
+  const botY = archY + ah + 80
+  const width = Math.ceil(Math.max(aw, topSec?.width ?? 0, botSec?.width ?? 0) + 80)
+  const height = Math.ceil((botSec ? botY + botSec.height : archY + ah) + 40)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter, Roboto, Helvetica, Arial, sans-serif">${BOARD_DEFS}${topSec ? LLD_DEFS : ''}<rect width="100%" height="100%" fill="#fff"/>${topSec ? `<g transform="translate(${r(40 - topSec.left)} ${r(40 - topSec.top)})">${topSec.content}</g>` : ''}<g transform="translate(40 ${r(archY)})">${architecture}</g>${botSec ? `<g transform="translate(${r(40 - botSec.left)} ${r(botY - botSec.top)})">${botSec.content}</g>` : ''}</svg>`
 }
