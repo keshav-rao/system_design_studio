@@ -37,28 +37,38 @@ async def readiness_check(
         await db.execute(text("SELECT 1"))
         checks["database"] = "healthy"
     except Exception as exc:
-        checks["database"] = f"unhealthy: {exc!s}"
+        checks["database"] = f"unhealthy: {exc!s}" if settings.DEBUG else "unhealthy"
 
     # Check Qdrant
     try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            res = await client.get(f"{settings.QDRANT_URL}/healthz")
+        qdrant_headers = (
+            {"api-key": settings.QDRANT_API_KEY} if settings.QDRANT_API_KEY else None
+        )
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            res = await client.get(
+                f"{settings.QDRANT_URL.rstrip('/')}/healthz",
+                headers=qdrant_headers,
+            )
             if res.status_code == 200:
                 checks["qdrant"] = "healthy"
             else:
                 checks["qdrant"] = f"unexpected_status: {res.status_code}"
     except Exception as exc:
-        checks["qdrant"] = f"unreachable: {exc!s}"
+        checks["qdrant"] = f"unreachable: {exc!s}" if settings.DEBUG else "unreachable"
 
     client = redis_client()
     if client is None:
-        checks["redis"] = "optional: client package not installed"
+        checks["redis"] = "optional: disabled or client package not installed"
     else:
         try:
             await client.ping()
             checks["redis"] = "healthy"
         except Exception as exc:
-            checks["redis"] = f"optional cache unavailable: {exc!s}"
+            checks["redis"] = (
+                f"optional cache unavailable: {exc!s}"
+                if settings.DEBUG
+                else "optional cache unavailable"
+            )
 
     overall_healthy = checks["database"] == "healthy" and checks["qdrant"] == "healthy"
     return {

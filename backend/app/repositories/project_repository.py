@@ -25,11 +25,17 @@ class ProjectRepository:
             await self.db.flush()
         return user
 
-    async def create(self, name: str, description: str | None) -> Project:
+    async def create(
+        self,
+        name: str,
+        description: str | None,
+        session_token_hash: str | None = None,
+    ) -> Project:
         user = await self.get_or_create_default_user()
         project = Project(
             id=uuid.uuid4(),
             user_id=user.id,
+            session_token_hash=session_token_hash,
             name=name,
             description=description,
             status="interviewing",
@@ -55,7 +61,10 @@ class ProjectRepository:
         return True
 
     async def list_with_version_counts(
-        self, limit: int = 50, offset: int = 0
+        self,
+        limit: int = 50,
+        offset: int = 0,
+        session_token_hash: str | None = None,
     ) -> list[tuple[Project, int]]:
         counts = (
             select(Design.project_id, func.count(Design.id).label("n"))
@@ -65,10 +74,10 @@ class ProjectRepository:
         stmt = (
             select(Project, func.coalesce(counts.c.n, 0))
             .outerjoin(counts, counts.c.project_id == Project.id)
-            .order_by(desc(Project.created_at))
-            .limit(limit)
-            .offset(offset)
         )
+        if session_token_hash is not None:
+            stmt = stmt.where(Project.session_token_hash == session_token_hash)
+        stmt = stmt.order_by(desc(Project.created_at)).limit(limit).offset(offset)
         rows = (await self.db.execute(stmt)).all()
         return [(row[0], int(row[1])) for row in rows]
 

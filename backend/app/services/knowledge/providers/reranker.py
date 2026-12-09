@@ -2,8 +2,6 @@ import logging
 import re
 from typing import Any
 
-from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
-
 from app.core.config import settings
 from app.schemas.knowledge import SearchResult
 from app.services.knowledge.interfaces.reranker import BaseReranker
@@ -56,6 +54,8 @@ class ConfigurableReranker(BaseReranker):
     def _rerank_cross_encoder(
         self, query: str, candidates: list[SearchResult], top_k: int
     ) -> list[SearchResult]:
+        from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
+
         by_id = {c.chunk_id: c for c in candidates}
         nodes = [
             NodeWithScore(

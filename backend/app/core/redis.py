@@ -18,7 +18,7 @@ _redis: Any = None
 def redis_client() -> Any:
     """Return the shared async client; network connections are opened lazily."""
     global _redis
-    if Redis is None:
+    if Redis is None or not settings.REDIS_ENABLED or not settings.REDIS_URL:
         return None
     if _redis is None:
         _redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)

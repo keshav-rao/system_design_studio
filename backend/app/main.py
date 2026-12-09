@@ -17,6 +17,7 @@ from app.services.guardrails.exceptions import (
     GuardrailCapacityError,
     GuardrailRateLimitError,
 )
+from app.services.planner.providers.base import LLMProviderError
 from app.services.pricing import sync as pricing_sync
 
 # Structured logging
@@ -128,4 +129,14 @@ async def guardrail_capacity_handler(
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         content={"detail": exc.decision.to_user_safe_error()},
+    )
+
+
+@app.exception_handler(LLMProviderError)
+async def llm_provider_error_handler(
+    request: Request, exc: LLMProviderError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": str(exc)},
     )

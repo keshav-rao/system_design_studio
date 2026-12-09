@@ -33,7 +33,7 @@ from app.services.guardrails.rag_guard import RAGGuard, sanitize_untrusted_chunk
 from app.services.knowledge.providers.reranker import ConfigurableReranker
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.providers import get_llm_adapter
-from app.services.planner.providers.base import BaseLLMAdapter
+from app.services.planner.providers.base import BaseLLMAdapter, LLMProviderError
 from app.services.planner.providers.mock_adapter import MockLLMAdapter
 from app.services.planner.providers.ollama_adapter import clean_deepseek_r1_output
 
@@ -692,7 +692,9 @@ class ArchitectureAdvisorService:
         correlation_id: str | None = None,
         decisions: list[GuardrailDecision] | None = None,
     ) -> tuple[str, list[AdvisorRecommendation]]:
-        if not isinstance(self.llm, MockLLMAdapter) and await self.llm.is_available():
+        if not isinstance(self.llm, MockLLMAdapter) and (
+            settings.is_production or await self.llm.is_available()
+        ):
             try:
                 llm_out = await self._synthesize_with_llm(
                     query=query,
@@ -705,7 +707,14 @@ class ArchitectureAdvisorService:
                 )
                 if llm_out is not None:
                     return llm_out
+            except LLMProviderError:
+                if settings.is_production:
+                    raise
             except Exception as exc:
+                if settings.is_production:
+                    raise LLMProviderError(
+                        "External LLM advisor synthesis failed. Please retry shortly."
+                    ) from exc
                 logger.warning("Advisor LLM synthesis fallback triggered: %s", exc)
 
         return self._synthesize_deterministic(

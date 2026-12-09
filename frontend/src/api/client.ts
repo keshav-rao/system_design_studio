@@ -1,11 +1,39 @@
 // Thin API client – all fetch calls live here so components stay clean.
 
-const BASE = '/api/v1'
+const BASE = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '')
+const DEMO_SESSION_KEY = 'sds-demo-session-token'
+let fallbackSessionToken: string | null = null
+
+function createRandomToken(): string {
+  const bytes = new Uint8Array(24)
+  globalThis.crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export function getDemoSessionToken(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const existing = localStorage.getItem(DEMO_SESSION_KEY)
+      if (existing && existing.length >= 32) return existing
+      const created = createRandomToken()
+      localStorage.setItem(DEMO_SESSION_KEY, created)
+      return created
+    }
+  } catch {
+    // Ignore storage access errors and keep an in-memory per-tab token.
+  }
+  fallbackSessionToken ??= createRandomToken()
+  return fallbackSessionToken
+}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Demo-Session': getDemoSessionToken(),
+      ...options?.headers,
+    },
   })
   if (!res.ok) {
     const text = await res.text()
@@ -43,6 +71,13 @@ import type { ComponentItem, ComponentListResponse } from '../types/catalog'
 export const api = {
   // Infrastructure cost
   estimateCost: (body: string) => request<CostReport>('/cost/estimate', { method: 'POST', body }),
+
+  // Architecture validation
+  validateDesign: (body: unknown) =>
+    request<{ total_issues: number; errors: number; warnings: number }>('/validator/validate', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 
   // Catalog
   getComponents: (limit = 150) =>

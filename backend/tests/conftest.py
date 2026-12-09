@@ -59,6 +59,9 @@ async def async_client(
     def override_get_knowledge_service() -> KnowledgeService:
         return test_knowledge_service
 
+    from app.services.guardrails.engine import guardrails_engine
+
+    guardrails_engine.resource_guard.reset()
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_knowledge_service] = override_get_knowledge_service
 
@@ -68,3 +71,4 @@ async def async_client(
         yield client
 
     app.dependency_overrides.clear()
+    guardrails_engine.resource_guard.reset()

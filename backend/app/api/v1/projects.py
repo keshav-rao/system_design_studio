@@ -9,6 +9,11 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.security import (
+    enforce_ip_rate_limit,
+    get_demo_session_hash,
+    verify_project_access,
+)
 from app.models.project import Project
 from app.repositories import ProjectRepository
 from app.repositories.canvas_repository import CanvasRepository
@@ -36,6 +41,7 @@ from app.services.guardrails.exceptions import GuardrailError
 from app.services.intelligence.advisor_service import ArchitectureAdvisorService
 from app.services.knowledge.service import KnowledgeService, get_knowledge_service
 from app.services.planner.planner_service import PlannerService
+from app.services.planner.providers.base import LLMProviderError
 from app.services.simulation.capacity_model import calculate_architecture_capacity
 from app.services.validator.validator_service import ValidatorService
 
@@ -90,10 +96,14 @@ def _project_response(
 )
 async def create_project(
     req: ProjectCreate,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ProjectResponse:
-    project = await planner_service.create_project(req, db)
+    project = await planner_service.create_project(
+        req, db, session_token_hash=session_hash
+    )
     return _project_response(project, 0)
 
 
@@ -105,10 +115,13 @@ async def create_project(
 async def list_projects(
     limit: int = 50,
     offset: int = 0,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> list[ProjectResponse]:
-    rows = await planner_service.list_projects(db, limit=limit, offset=offset)
+    rows = await planner_service.list_projects(
+        db, limit=limit, offset=offset, session_token_hash=session_hash
+    )
     saved = await CanvasRepository(db).saved_at([p.id for p, _ in rows])
     return [_project_response(p, count, saved.get(p.id)) for p, count in rows]
 
@@ -120,18 +133,16 @@ async def list_projects(
 )
 async def get_project(
     project_id: uuid.UUID,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ProjectResponse:
-    project = await planner_service.get_project(project_id, db)
-    if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Project with ID '{project_id}' not found.",
-        )
-    count = await ProjectRepository(db).count_versions(project_id)
-    saved = await CanvasRepository(db).saved_at([project_id])
-    return _project_response(project, count, saved.get(project_id))
+    project = verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
+    count = await ProjectRepository(db).count_versions(project.id)
+    saved = await CanvasRepository(db).saved_at([project.id])
+    return _project_response(project, count, saved.get(project.id))
 
 
 # ---------------------------------------------------------------------------
@@ -152,8 +163,15 @@ async def get_project(
 async def conduct_interview(
     req: InterviewRequest,
     project_id: uuid.UUID | None = None,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    session_hash: str | None = Depends(get_demo_session_hash),
+    db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> InterviewResponse:
+    if project_id is not None:
+        verify_project_access(
+            await planner_service.get_project(project_id, db), session_hash
+        )
     return planner_service.interview(req)
 
 
@@ -164,6 +182,7 @@ async def conduct_interview(
 )
 async def conduct_discovery(
     req: InterviewRequest,
+    _rate: None = Depends(enforce_ip_rate_limit),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> InterviewResponse:
     return planner_service.discover(req)
@@ -183,13 +202,23 @@ async def conduct_discovery(
 async def generate_plan(
     project_id: uuid.UUID,
     req: PlanRequest,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     try:
         return await planner_service.generate_plan(project_id, req, db)
     except GuardrailError:
         raise
+    except LLMProviderError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        ) from e
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except Exception as e:
@@ -209,13 +238,23 @@ async def generate_plan(
 async def redesign(
     project_id: uuid.UUID,
     req: RedesignRequest,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     try:
         version, affected_node_ids = await planner_service.redesign(project_id, req, db)
     except GuardrailError:
         raise
+    except LLMProviderError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        ) from e
     except LookupError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except ValueError as e:
@@ -238,9 +277,13 @@ async def redesign(
 )
 async def list_design_versions(
     project_id: uuid.UUID,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> list[DesignVersionResponse]:
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     return await planner_service.list_design_versions(project_id, db)
 
 
@@ -251,9 +294,13 @@ async def list_design_versions(
 )
 async def get_latest_design_version(
     project_id: uuid.UUID,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     v = await planner_service.get_latest_design_version(project_id, db)
     if not v:
         raise HTTPException(
@@ -272,9 +319,15 @@ async def get_latest_design_version(
 async def patch_architecture(
     project_id: uuid.UUID,
     req: ArchitecturePatchRequest,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
 ) -> PatchResultResponse:
     """Applies an atomic mutation (replace, scale, connect) to the latest design."""
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     service = PatchService(db)
     try:
         return await service.apply_patch(project_id, req)
@@ -305,10 +358,14 @@ class CostCalculationRequest(BaseModel):
 async def get_project_capacity(
     project_id: uuid.UUID,
     workload: WorkloadInput | None = None,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ArchitectureCapacityReport:
     """Calculates peak RPS, PCU, and component safety headroom for the latest design."""
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     latest = await planner_service.get_latest_design_version(project_id, db)
     if not latest:
         raise HTTPException(
@@ -326,10 +383,14 @@ async def get_project_capacity(
 async def get_project_cost(
     project_id: uuid.UUID,
     req: CostCalculationRequest | None = None,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ArchitectureCostReport:
     """Calculates multi-cloud pricing comparison, egress, and FinOps optimizations."""
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     latest = await planner_service.get_latest_design_version(project_id, db)
     if not latest:
         raise HTTPException(
@@ -349,12 +410,23 @@ async def get_project_cost(
 async def ask_project_advisor(
     project_id: uuid.UUID,
     req: AdvisorAskRequest,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
     advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
 ) -> AdvisorAskResponse:
     """Understand project context and memory, search RAG, and advise."""
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     try:
         return await advisor_service.ask(project_id, req, db)
+    except LLMProviderError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        ) from e
     except LookupError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
@@ -366,10 +438,15 @@ async def ask_project_advisor(
 )
 async def get_project_memory(
     project_id: uuid.UUID,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
     advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
 ) -> AdvisorMemoryResponse:
     """Return persisted project memory entries."""
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     try:
         return await advisor_service.get_memory(project_id, db)
     except LookupError as e:
@@ -382,10 +459,15 @@ async def get_project_memory(
 )
 async def clear_project_memory(
     project_id: uuid.UUID,
+    session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
     advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
 ) -> dict[str, int]:
     """Delete stored advisor memory entries for a project."""
+    verify_project_access(
+        await planner_service.get_project(project_id, db), session_hash
+    )
     try:
         deleted = await advisor_service.clear_memory(project_id, db)
         return {"deleted": deleted}

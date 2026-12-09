@@ -25,12 +25,14 @@ class QdrantVectorStore(BaseVectorStore):
         url: str | None = settings.QDRANT_URL,
         local_path: str | None = settings.QDRANT_LOCAL_PATH,
         force_memory: bool = False,
+        api_key: str | None = settings.QDRANT_API_KEY,
     ):
         self.collection_name = collection_name
         self.dense_dim = dense_dim
         self.url = url
         self.local_path = local_path
         self.force_memory = force_memory
+        self.api_key = api_key
         self.client: QdrantClient = self._connect()
 
     def _connect(self) -> QdrantClient:
@@ -41,18 +43,31 @@ class QdrantVectorStore(BaseVectorStore):
         # Try connecting to configured URL
         if self.url and not self.url.startswith("file"):
             try:
-                client = QdrantClient(url=self.url, timeout=2)
+                client = QdrantClient(
+                    url=self.url,
+                    api_key=self.api_key,
+                    timeout=10,
+                )
                 # Quick probe to see if remote server is alive
                 client.get_collections()
                 logger.info("Connected to remote Qdrant server at %s", self.url)
                 return client
             except Exception as e:
+                if settings.is_production:
+                    raise RuntimeError(
+                        f"Remote Qdrant connection failed at {self.url}: {e}"
+                    ) from e
                 logger.info(
                     "Remote Qdrant unavailable (%s), "
                     "falling back to local persistent store at %s",
                     e,
                     self.local_path,
                 )
+
+        if settings.is_production:
+            raise RuntimeError(
+                "QDRANT_URL must point to a reachable remote Qdrant cluster in production."
+            )
 
         local_path = self.local_path
         if local_path and not local_path.startswith(":"):

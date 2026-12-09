@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.security import enforce_ip_rate_limit, require_admin_access
 from app.schemas.knowledge import (
     CollectionType,
     EvalRunResult,
@@ -28,6 +29,7 @@ router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 )
 async def ingest_document(
     request: KnowledgeIngestRequest,
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
     service: KnowledgeService = Depends(get_knowledge_service),
 ) -> SourceResponse:
@@ -55,6 +57,7 @@ async def upload_document(
     licence: str = Query("CC-BY-4.0"),
     publication_date: str | None = Query(None),
     tags: str | None = Query(None, description="Comma-separated tags"),
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
     service: KnowledgeService = Depends(get_knowledge_service),
 ) -> SourceResponse:
@@ -108,6 +111,7 @@ async def upload_document(
 )
 async def search_knowledge(
     query: SearchQuery,
+    _rate: None = Depends(enforce_ip_rate_limit),
     service: KnowledgeService = Depends(get_knowledge_service),
 ) -> SearchResponse:
     try:
@@ -161,6 +165,7 @@ async def get_source(
     summary="Seed default permitted documents across five collections",
 )
 async def seed_documents(
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
     service: KnowledgeService = Depends(get_knowledge_service),
 ) -> dict[str, int]:
@@ -175,6 +180,7 @@ async def seed_documents(
     summary="Run retrieval evaluation on 10 hand-written benchmark questions",
 )
 async def run_evaluation(
+    _admin: None = Depends(require_admin_access),
     db: AsyncSession = Depends(get_db),
     service: KnowledgeService = Depends(get_knowledge_service),
 ) -> EvalRunResult:
@@ -183,5 +189,5 @@ async def run_evaluation(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Evaluation failed: {e!s}",
+            detail="Evaluation failed. Review the service logs and retry.",
         ) from e
