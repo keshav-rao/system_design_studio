@@ -337,3 +337,39 @@ def test_app_imports_without_heavy_ml_or_redis_packages(
         importlib.import_module("app.main")
     finally:
         sys.modules.update(saved)
+
+
+@pytest.mark.asyncio
+async def test_spa_static_serving_in_unified_container(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib
+    from httpx import ASGITransport, AsyncClient
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "shapes").mkdir(parents=True)
+    (dist / "index.html").write_text("<html><body>SPA</body></html>", encoding="utf-8")
+    (dist / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log('ok')", encoding="utf-8")
+
+    monkeypatch.setattr(settings, "FRONTEND_DIST_DIR", str(dist))
+    import app.main as main_mod
+
+    importlib.reload(main_mod)
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=main_mod.app), base_url="http://test"
+        ) as client:
+            assert "SPA" in (await client.get("/")).text
+            assert "SPA" in (await client.get("/projects")).text
+            assert "<svg/>" in (await client.get("/favicon.svg")).text
+            assert "console.log" in (await client.get("/assets/app.js")).text
+            assert (await client.get("/assets/missing.js")).status_code == 404
+            assert (await client.get("/shapes/missing.svg")).status_code == 404
+            assert (await client.get("/api/v1/does-not-exist")).status_code == 404
+            assert (await client.get("/health")).json()["status"] == "ok"
+    finally:
+        monkeypatch.setattr(settings, "FRONTEND_DIST_DIR", None)
+        importlib.reload(main_mod)

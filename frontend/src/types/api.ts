@@ -128,6 +128,50 @@ export interface ProjectResponse {
   versions_count: number
   has_canvas?: boolean
   canvas_saved_at?: string | null
+  owner_username?: string | null
+  access_role?: 'owner' | 'editor' | 'viewer'
+  shared_with_count?: number
+}
+
+export interface AuthProvidersResponse {
+  google: boolean
+  github: boolean
+  magic_link: boolean
+  dev_bypass: boolean
+  auth_required: boolean
+}
+
+export interface UserResponse {
+  id: string
+  email: string
+  username?: string | null
+  display_name?: string | null
+  avatar_url?: string | null
+  is_verified: boolean
+  needs_username: boolean
+}
+
+export interface AuthSessionResponse {
+  user: UserResponse
+  access_token: string
+  token_type: string
+}
+
+export interface MagicLinkRequestResponse {
+  sent: boolean
+  message: string
+  dev_magic_token?: string | null
+}
+
+export interface ProjectShareResponse {
+  id: string
+  project_id: string
+  user_id: string
+  username?: string | null
+  email: string
+  display_name?: string | null
+  role: 'viewer' | 'editor'
+  created_at: string
 }
 
 export interface CanvasSave {

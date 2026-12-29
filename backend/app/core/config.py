@@ -111,9 +111,10 @@ class Settings(BaseSettings):
 
     # Data paths
     DATA_DIR: str = "./data"
+    FRONTEND_DIST_DIR: str | None = None
 
-    # LLM Settings (DeepSeek-R1-Distill-Qwen-32B)
-    LLM_PROVIDER: str = "ollama"  # "ollama", "vllm", or "mock"
+    # LLM Settings (Primary + LiteLLM Gateway + Secondary Fallback)
+    LLM_PROVIDER: str = "ollama"  # "ollama", "vllm", "litellm", or "mock"
     LLM_MODEL: str = "deepseek-r1:32b"
     LLM_BASE_URL: str = "http://localhost:11434"
     LLM_API_KEY: str | None = None
@@ -121,6 +122,39 @@ class Settings(BaseSettings):
     LLM_MAX_RETRIES: int = 2
     LLM_HF_BUCKET: str = "keshavrao887/DeepSeek-R1-Distill-Qwen-32B-bucket"
     LLM_LOCAL_MODEL_PATH: str = "./models/DeepSeek-R1-Distill-Qwen-32B"
+
+    # LiteLLM gateway settings
+    LITELLM_BASE_URL: str = "http://localhost:4000"
+    LITELLM_API_KEY: str | None = None
+    LITELLM_MODEL: str = "gpt-4o-mini"
+    LITELLM_FALLBACK_MODELS: str = ""
+
+    # Secondary backup provider when primary LLM fails
+    LLM_FALLBACK_PROVIDER: str | None = None  # "vllm", "litellm", "ollama", or None
+    LLM_FALLBACK_BASE_URL: str | None = None
+    LLM_FALLBACK_MODEL: str | None = None
+    LLM_FALLBACK_API_KEY: str | None = None
+
+    # MongoDB document store (canvas snapshots, CDC audit trail, sync manifests)
+    MONGODB_URI: str | None = None
+    MONGODB_DB: str = "system_design_studio"
+
+    # OAuth 2.0, Magic Link & Session Authentication
+    AUTH_SECRET_KEY: str = "dev-insecure-secret-change-in-production"
+    AUTH_SESSION_TTL_SECONDS: int = 60 * 60 * 24 * 7
+    AUTH_DEV_BYPASS: bool = True
+    AUTH_REQUIRED: bool | None = None
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: str | None = None
+    GITHUB_CLIENT_ID: str | None = None
+    GITHUB_CLIENT_SECRET: str | None = None
+    OAUTH_REDIRECT_BASE_URL: str = "http://127.0.0.1:8000"
+    FRONTEND_APP_URL: str = "http://localhost:5173"
+    MAGIC_LINK_TTL_MINUTES: int = 15
+
+    # Cross-environment knowledge ingestion & CDC webhook sync
+    SYNC_SHARED_SECRET: str | None = None
+    PRODUCTION_SYNC_WEBHOOK_URL: str | None = None
 
     # Automatic price synchronization (AWS, Azure and ECB need no key)
     PRICE_SYNC_ENABLED: bool = True
@@ -132,6 +166,19 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT.strip().lower() == "production"
+
+    @property
+    def oauth_configured(self) -> bool:
+        return bool(
+            (self.GOOGLE_CLIENT_ID and self.GOOGLE_CLIENT_SECRET)
+            or (self.GITHUB_CLIENT_ID and self.GITHUB_CLIENT_SECRET)
+        )
+
+    @property
+    def auth_enforced(self) -> bool:
+        if self.AUTH_REQUIRED is not None:
+            return self.AUTH_REQUIRED
+        return self.is_production or self.oauth_configured
 
     # Logging
     LOG_LEVEL: str = "INFO"

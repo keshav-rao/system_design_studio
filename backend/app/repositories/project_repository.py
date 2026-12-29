@@ -3,10 +3,18 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import delete, desc, func, select
+from sqlalchemy import delete, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.project import Design, Project, ProjectCanvas, Requirement, User
+from app.models.project import (
+    Design,
+    Project,
+    ProjectCanvas,
+    ProjectShare,
+    Requirement,
+    User,
+)
+from app.services.auth.auth_service import AuthService
 
 DEFAULT_USER_EMAIL = "local@system-design-studio"
 
@@ -16,25 +24,21 @@ class ProjectRepository:
         self.db = db
 
     async def get_or_create_default_user(self) -> User:
-        user = (
-            await self.db.execute(select(User).where(User.email == DEFAULT_USER_EMAIL))
-        ).scalar_one_or_none()
-        if user is None:
-            user = User(id=uuid.uuid4(), email=DEFAULT_USER_EMAIL)
-            self.db.add(user)
-            await self.db.flush()
-        return user
+        return await AuthService.get_or_create_dev_user(self.db)
 
     async def create(
         self,
         name: str,
         description: str | None,
         session_token_hash: str | None = None,
+        user_id: uuid.UUID | None = None,
     ) -> Project:
-        user = await self.get_or_create_default_user()
+        resolved_user_id = user_id
+        if resolved_user_id is None and session_token_hash is None:
+            resolved_user_id = (await self.get_or_create_default_user()).id
         project = Project(
             id=uuid.uuid4(),
-            user_id=user.id,
+            user_id=resolved_user_id,
             session_token_hash=session_token_hash,
             name=name,
             description=description,
@@ -65,6 +69,7 @@ class ProjectRepository:
         limit: int = 50,
         offset: int = 0,
         session_token_hash: str | None = None,
+        user_id: uuid.UUID | None = None,
     ) -> list[tuple[Project, int]]:
         counts = (
             select(Design.project_id, func.count(Design.id).label("n"))
@@ -75,7 +80,14 @@ class ProjectRepository:
             select(Project, func.coalesce(counts.c.n, 0))
             .outerjoin(counts, counts.c.project_id == Project.id)
         )
-        if session_token_hash is not None:
+        if user_id is not None:
+            shared_ids = select(ProjectShare.project_id).where(
+                ProjectShare.shared_with_user_id == user_id
+            )
+            stmt = stmt.where(
+                or_(Project.user_id == user_id, Project.id.in_(shared_ids))
+            )
+        elif session_token_hash is not None:
             stmt = stmt.where(Project.session_token_hash == session_token_hash)
         stmt = stmt.order_by(desc(Project.created_at)).limit(limit).offset(offset)
         rows = (await self.db.execute(stmt)).all()

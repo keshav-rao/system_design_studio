@@ -106,10 +106,11 @@ class InterviewService:
         )
         context_with_answers = f"{context} {selected_text}"
 
-        social = any(
+        dating = any(
             word in context_with_answers
-            for word in ("dating", "tinder", "swipe", "matching", "social network")
+            for word in ("dating", "tinder", "swipe", "matchmaking")
         )
+        social = dating or "social network" in context_with_answers
         chat = social or any(
             word in context_with_answers
             for word in ("chat", "messaging", "messages", "websocket", "real-time")
@@ -168,7 +169,7 @@ class InterviewService:
             ]
         )
 
-        if social and not any(
+        if dating and not any(
             word in context_with_answers for word in ("postgis", "redis geo", "geospatial index")
         ):
             questions.append(

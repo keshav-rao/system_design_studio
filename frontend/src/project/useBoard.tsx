@@ -28,7 +28,7 @@ export const boardNodeTypes = { boardFrame: FrameNode, boardBox: BoxNode }
 
 const EMPTY: Board = { frames: [], boxes: [], links: [], width: 0, height: 0 }
 
-export function useBoard(nodes: SketchNode[], edges: Edge[], name: string, view: BoardView, setView: (change: (v: BoardView) => BoardView) => void, layoutKey: unknown, notify: (m: string) => void, report: CostReport | null = null, currency?: Currency) {
+export function useBoard(nodes: SketchNode[], edges: Edge[], name: string, view: BoardView, setView: (change: (v: BoardView) => BoardView, historyGroupKey?: string | null) => void, layoutKey: unknown, notify: (m: string) => void, report: CostReport | null = null, currency?: Currency, dragHistory?: { begin: () => void; end: () => void }) {
   const [state, setState] = useState<{ board: Board; x: number; y: number }>({ board: EMPTY, x: 0, y: 0 })
   const [lldState, setLldState] = useState<{ board: Board; x: number; y: number }>({ board: EMPTY, x: 0, y: 0 })
   const [selected, setSelected] = useState<string[]>([])
@@ -71,29 +71,10 @@ export function useBoard(nodes: SketchNode[], edges: Edge[], name: string, view:
     return () => { live = false; window.clearTimeout(timer) }
   }, [models, links, schema, lld, layoutKey, report, currency])
 
-  // ---- changing boxes, with undo ----
-  const history = useRef<Edits[]>([])
-  const [canUndo, setCanUndo] = useState(false)
-  useEffect(() => { history.current = []; setCanUndo(false); setSelected([]) }, [layoutKey])
-  const typing = useRef({ id: '', at: 0 })
+  // ---- changing boxes (recorded in unified canvas history) ----
+  useEffect(() => { setSelected([]) }, [layoutKey])
   const change = useCallback((patch: (e: Edits) => Edits, id = '') => {
-    const before = latest.current.edits
-    const next = patch(before)
-    latest.current.edits = next
-    // Continuous typing in one box is a single undo step.
-    const now = Date.now()
-    const same = id !== '' && typing.current.id === id && now - typing.current.at < 1500
-    typing.current = { id, at: now }
-    if (!same) history.current = [...history.current.slice(-49), before]
-    setCanUndo(true)
-    setView(v => ({ ...v, edits: next }))
-  }, [setView])
-  const undo = useCallback(() => {
-    const last = history.current.pop()
-    if (!last) return
-    latest.current.edits = last
-    setCanUndo(history.current.length > 0)
-    setView(v => ({ ...v, edits: last }))
+    setView(v => ({ ...v, edits: patch(v.edits ?? {}) }), id ? `board:${id}` : '')
   }, [setView])
   const edit = (id: string, c: Content) => {
     // A last keystroke arriving after the box was deleted must not bring it back.
@@ -123,12 +104,11 @@ export function useBoard(nodes: SketchNode[], edges: Edge[], name: string, view:
     const id = `new:${crypto.randomUUID().slice(0, 8)}`
     // Adding to a sheet that was deleted brings the sheet back.
     const frame = { lld: 'frame:lld', table: 'frame:data', event: 'frame:events', api: 'frame:apis', store: 'frame:stores', note: 'frame:notes' }[kind]
-    change(e => {
-      const next = { ...e, [id]: c }
+    setView(v => {
+      const next = { ...(v.edits ?? {}), [id]: c }
       if (next[frame] === null) delete next[frame]
-      return next
-    })
-    setView(v => ({ ...v, hidden: undefined }))
+      return { ...v, hidden: undefined, edits: next }
+    }, '')
     setSelected([id])
     setFocus('')
     return PREFIX + id
@@ -158,21 +138,27 @@ export function useBoard(nodes: SketchNode[], edges: Edge[], name: string, view:
     const spots: Record<string, Spot> = {}
     const remove: string[] = []
     let pick: string[] | null = null
+    let dragging = false
+    let dragEnd = false
     for (const c of changes) {
       if (!('id' in c)) continue
       const id = c.id.slice(PREFIX.length)
       if (c.type === 'remove') remove.push(id)
       if (c.type === 'select') { const list: string[] = pick ?? selected; pick = c.selected ? [...new Set([...list, id])] : list.filter(k => k !== id) }
       if (c.type !== 'position' || !c.position) continue
+      if (c.dragging === true) dragging = true
+      if (c.dragging === false) dragEnd = true
       const inLld = id === 'frame:lld' || lldBoard.boxes.some(b => b.id === id)
       const box = (inLld ? lldBoard : board).boxes.find(b => b.id === id)
       const frame = (inLld ? placedLld : placed).frames.find(f => f.id === (box?.frame ?? id))
       const [ox, oy] = inLld ? [lx, ly] : [x, y]
       if (frame) spots[id] = { x: Math.round(c.position.x - ox - (box ? frame.x : 0)), y: Math.round(c.position.y - oy - (box ? frame.y : 0)) }
     }
+    if (dragging) dragHistory?.begin()
     if (pick) setSelected(pick)
     if (remove.length) deleteBoxes(remove)
-    if (Object.keys(spots).length) setView(v => ({ ...v, moved: { ...v.moved, ...spots } }))
+    if (Object.keys(spots).length) setView(v => ({ ...v, moved: { ...v.moved, ...spots } }), dragging || dragEnd ? null : 'board:move')
+    if (dragEnd) dragHistory?.end()
   }
 
   const wires = useMemo(() => shown && placed.links.length ? BOARD_DEFS + linksSvg(placed.links) : '', [placed, shown])
@@ -201,7 +187,7 @@ export function useBoard(nodes: SketchNode[], edges: Edge[], name: string, view:
   }
   return {
     rectOf,
-    boardNodes, onBoardChange, overlay, board, lldBoard, lld, moved, schema, models, add, undo, canUndo, deleted, restoreAll,
+    boardNodes, onBoardChange, overlay, board, lldBoard, lld, moved, schema, models, add, deleted, restoreAll,
     panel: target && shown && (content || rows || frame || allBoxes.some(b => b.id === target)) ? { id: target, title: label, content, rows, focus, edited: target in edits && !target.startsWith('new:') } : null,
     edit, reset, deleteBox: () => deleteBoxes(one ? [one] : selected), setWhy: (id: string, text: string) => edit(`why:${id}`, { kind: 'why', text }),
     select: (id: string | null, text = '') => { setSelected(id ? [id.slice(PREFIX.length)] : []); setFocus(text ? `${text}\n${Date.now()}` : '') },

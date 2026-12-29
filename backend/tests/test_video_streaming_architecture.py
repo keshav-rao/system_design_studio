@@ -1,7 +1,11 @@
 """Regression coverage for the offline video-streaming reference design."""
 
-from app.schemas.planner import ArchitectureProposal
+import pytest
+
+from app.schemas.planner import ArchitectureProposal, InterviewRequest
 from app.schemas.validator import DesignDocument
+from app.services.planner.graph import ArchitecturePlannerGraph
+from app.services.planner.interview_service import InterviewService
 from app.services.planner.providers.mock_adapter import MockLLMAdapter
 from app.services.validator.validator_service import validator_service
 
@@ -66,3 +70,33 @@ def test_video_validator_flags_raw_origin_and_generic_edge_labels() -> None:
         issue.severity == "warning" and "does not explain" in issue.message
         for issue in issues
     )
+
+
+def test_youtube_social_network_discovery_does_not_ask_dating_questions() -> None:
+    brief = (
+        "YouTube is an online video-sharing and social media platform. "
+        "It functions simultaneously as a video host, search engine, social network, "
+        "and advertising medium supporting long-form videos, Shorts, and live streams."
+    )
+    res = InterviewService().process_discovery(
+        InterviewRequest(app_description=brief, answers=[])
+    )
+    ids = [q.id for q in res.questions]
+    assert "geo_and_matching" not in ids
+    assert "matching_consistency" not in ids
+
+
+@pytest.mark.asyncio
+async def test_youtube_brief_generates_video_architecture_even_with_match_in_context() -> (
+    None
+):
+    brief = (
+        "YouTube is an online video-sharing and social network platform where "
+        "creators upload videos and viewers watch streams."
+    )
+    graph = ArchitecturePlannerGraph(llm_adapter=MockLLMAdapter())
+    state = await graph.plan(
+        app_description=brief,
+        planning_context="Discovery note: ensure search index match quality is high.",
+    )
+    assert state["proposal"]["title"] == "Video Streaming Microservices Architecture"

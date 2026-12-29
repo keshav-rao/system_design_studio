@@ -1,0 +1,32 @@
+[
+  {
+    "description": "Rate limit AI architecture generation & advisor calls per Cloudflare edge IP",
+    "expression": "(http.request.uri.path contains \"/api/v1/projects/\" and (http.request.uri.path contains \"/plan\" or http.request.uri.path contains \"/redesign\" or http.request.uri.path contains \"/ask\"))",
+    "action": "block",
+    "ratelimit": {
+      "characteristics": ["cf.colo.id", "ip.src"],
+      "period": 60,
+      "requests_per_period": 15,
+      "mitigation_timeout": 60
+    }
+  },
+  {
+    "description": "Rate limit OAuth / Magic Link auth requests per IP",
+    "expression": "(http.request.uri.path contains \"/api/v1/auth/\")",
+    "action": "managed_challenge",
+    "ratelimit": {
+      "characteristics": ["ip.src"],
+      "period": 60,
+      "requests_per_period": 30,
+      "mitigation_timeout": 60
+    }
+  },
+  {
+    "description": "Bypass CDN caching for all dynamic API & auth endpoints",
+    "expression": "(starts_with(http.request.uri.path, \"/api/\") or http.request.uri.path eq \"/health\")",
+    "action": "set_cache_settings",
+    "action_parameters": {
+      "cache": false
+    }
+  }
+]

@@ -6,15 +6,18 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.errors import SemanticAPIError
 from app.core.security import (
     enforce_ip_rate_limit,
+    get_actor_user,
     get_demo_session_hash,
-    verify_project_access,
+    resolve_project_access,
 )
-from app.models.project import Project
+from app.models.project import Project, ProjectShare, User
 from app.repositories import ProjectRepository
 from app.repositories.canvas_repository import CanvasRepository
 from app.schemas.advisor import (
@@ -22,6 +25,7 @@ from app.schemas.advisor import (
     AdvisorAskResponse,
     AdvisorMemoryResponse,
 )
+from app.schemas.auth import ProjectShareCreate, ProjectShareResponse
 from app.schemas.capacity import ArchitectureCapacityReport, WorkloadInput
 from app.schemas.cost import ArchitectureCostReport, CloudProvider
 from app.schemas.patch import ArchitecturePatchRequest, PatchResultResponse
@@ -35,6 +39,7 @@ from app.schemas.planner import (
     RedesignRequest,
 )
 from app.services.architecture.patch_service import PatchService
+from app.services.auth.auth_service import AuthService
 from app.services.catalog.catalog_service import catalog_service
 from app.services.cost.pricing_engine import calculate_cost_report
 from app.services.guardrails.exceptions import GuardrailError
@@ -68,7 +73,13 @@ def get_advisor_service(
 
 
 def _project_response(
-    project: Project, versions_count: int, canvas_saved_at: datetime | None = None
+    project: Project,
+    versions_count: int,
+    canvas_saved_at: datetime | None = None,
+    *,
+    owner_username: str | None = None,
+    access_role: str = "owner",
+    shared_with_count: int = 0,
 ) -> ProjectResponse:
     return ProjectResponse(
         id=project.id,
@@ -80,6 +91,9 @@ def _project_response(
         versions_count=versions_count,
         has_canvas=canvas_saved_at is not None,
         canvas_saved_at=canvas_saved_at,
+        owner_username=owner_username,
+        access_role=access_role,
+        shared_with_count=shared_with_count,
     )
 
 
@@ -97,14 +111,23 @@ def _project_response(
 async def create_project(
     req: ProjectCreate,
     _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ProjectResponse:
     project = await planner_service.create_project(
-        req, db, session_token_hash=session_hash
+        req,
+        db,
+        session_token_hash=session_hash if user is None else None,
+        user_id=user.id if user is not None else None,
     )
-    return _project_response(project, 0)
+    return _project_response(
+        project,
+        0,
+        owner_username=user.username if user else None,
+        access_role="owner",
+    )
 
 
 @router.get(
@@ -115,15 +138,65 @@ async def create_project(
 async def list_projects(
     limit: int = 50,
     offset: int = 0,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> list[ProjectResponse]:
     rows = await planner_service.list_projects(
-        db, limit=limit, offset=offset, session_token_hash=session_hash
+        db,
+        limit=limit,
+        offset=offset,
+        session_token_hash=session_hash if user is None else None,
+        user_id=user.id if user is not None else None,
     )
-    saved = await CanvasRepository(db).saved_at([p.id for p, _ in rows])
-    return [_project_response(p, count, saved.get(p.id)) for p, count in rows]
+    project_ids = [p.id for p, _ in rows]
+    saved = await CanvasRepository(db).saved_at(project_ids)
+    share_roles: dict[uuid.UUID, str] = {}
+    share_counts: dict[uuid.UUID, int] = {}
+    owners: dict[uuid.UUID, str | None] = {}
+    if project_ids:
+        owner_ids = {p.user_id for p, _ in rows if p.user_id is not None}
+        if owner_ids:
+            owner_rows = (
+                await db.execute(
+                    select(User.id, User.username).where(User.id.in_(owner_ids))
+                )
+            ).all()
+            owners = {r[0]: r[1] for r in owner_rows}
+        count_rows = (
+            await db.execute(
+                select(ProjectShare.project_id, func.count(ProjectShare.id))
+                .where(ProjectShare.project_id.in_(project_ids))
+                .group_by(ProjectShare.project_id)
+            )
+        ).all()
+        share_counts = {r[0]: int(r[1]) for r in count_rows}
+        if user is not None:
+            role_rows = (
+                await db.execute(
+                    select(ProjectShare.project_id, ProjectShare.role).where(
+                        ProjectShare.project_id.in_(project_ids),
+                        ProjectShare.shared_with_user_id == user.id,
+                    )
+                )
+            ).all()
+            share_roles = {r[0]: r[1] for r in role_rows}
+    return [
+        _project_response(
+            p,
+            count,
+            saved.get(p.id),
+            owner_username=owners.get(p.user_id) if p.user_id else None,
+            access_role=(
+                "owner"
+                if user is None or p.user_id == user.id
+                else share_roles.get(p.id, "viewer")
+            ),
+            shared_with_count=share_counts.get(p.id, 0),
+        )
+        for p, count in rows
+    ]
 
 
 @router.get(
@@ -133,16 +206,204 @@ async def list_projects(
 )
 async def get_project(
     project_id: uuid.UUID,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ProjectResponse:
-    project = verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    project, role = await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="viewer",
     )
     count = await ProjectRepository(db).count_versions(project.id)
     saved = await CanvasRepository(db).saved_at([project.id])
-    return _project_response(project, count, saved.get(project.id))
+    owner = await db.get(User, project.user_id) if project.user_id else None
+    share_count = int(
+        (
+            await db.execute(
+                select(func.count(ProjectShare.id)).where(
+                    ProjectShare.project_id == project.id
+                )
+            )
+        ).scalar_one()
+    )
+    return _project_response(
+        project,
+        count,
+        saved.get(project.id),
+        owner_username=owner.username if owner else None,
+        access_role=role,
+        shared_with_count=share_count,
+    )
+
+
+@router.get(
+    "/{project_id}/shares",
+    response_model=list[ProjectShareResponse],
+    summary="List collaborators with access to this project",
+)
+async def list_project_shares(
+    project_id: uuid.UUID,
+    user: User | None = Depends(get_actor_user),
+    session_hash: str | None = Depends(get_demo_session_hash),
+    db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> list[ProjectShareResponse]:
+    project, _ = await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="viewer",
+    )
+    stmt = (
+        select(ProjectShare, User)
+        .join(User, User.id == ProjectShare.shared_with_user_id)
+        .where(ProjectShare.project_id == project.id)
+        .order_by(ProjectShare.created_at)
+    )
+    rows = (await db.execute(stmt)).all()
+    return [
+        ProjectShareResponse(
+            id=share.id,
+            project_id=share.project_id,
+            user_id=target.id,
+            username=target.username,
+            email=target.email,
+            display_name=target.display_name,
+            role=share.role,
+            created_at=share.created_at,
+        )
+        for share, target in rows
+    ]
+
+
+@router.post(
+    "/{project_id}/shares",
+    response_model=ProjectShareResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Share a project with a friend by username or email",
+)
+async def share_project(
+    project_id: uuid.UUID,
+    req: ProjectShareCreate,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
+    session_hash: str | None = Depends(get_demo_session_hash),
+    db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> ProjectShareResponse:
+    if user is None:
+        raise SemanticAPIError(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="AUTH_REQUIRED",
+            category="auth",
+            message="Sign in to share projects with friends.",
+            remediation="Sign in with Google, GitHub, or a magic link.",
+        )
+    project, _ = await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="owner",
+    )
+    target = await AuthService.find_user_by_identifier(db, req.identifier)
+    if target is None:
+        raise SemanticAPIError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="SHARE_TARGET_NOT_FOUND",
+            category="validation",
+            message=f"No user found matching '{req.identifier}'.",
+            remediation="Ask your friend to sign in once so their username/email is registered.",
+        )
+    if target.id == user.id:
+        raise SemanticAPIError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="CANNOT_SHARE_WITH_SELF",
+            category="validation",
+            message="You already own this project.",
+            remediation="Enter a friend's username or email address.",
+        )
+
+    existing = (
+        await db.execute(
+            select(ProjectShare).where(
+                ProjectShare.project_id == project.id,
+                ProjectShare.shared_with_user_id == target.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        existing.role = req.role
+        await db.commit()
+        await db.refresh(existing)
+        share = existing
+    else:
+        share = ProjectShare(
+            id=uuid.uuid4(),
+            project_id=project.id,
+            shared_with_user_id=target.id,
+            shared_by_user_id=user.id,
+            role=req.role,
+        )
+        db.add(share)
+        await db.commit()
+        await db.refresh(share)
+
+    return ProjectShareResponse(
+        id=share.id,
+        project_id=share.project_id,
+        user_id=target.id,
+        username=target.username,
+        email=target.email,
+        display_name=target.display_name,
+        role=share.role,
+        created_at=share.created_at,
+    )
+
+
+@router.delete(
+    "/{project_id}/shares/{target_user_id}",
+    summary="Revoke a collaborator's access to a project",
+)
+async def revoke_project_share(
+    project_id: uuid.UUID,
+    target_user_id: uuid.UUID,
+    user: User | None = Depends(get_actor_user),
+    session_hash: str | None = Depends(get_demo_session_hash),
+    db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> dict[str, uuid.UUID]:
+    project, _ = await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="owner",
+    )
+    share = (
+        await db.execute(
+            select(ProjectShare).where(
+                ProjectShare.project_id == project.id,
+                ProjectShare.shared_with_user_id == target_user_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if share is None:
+        raise SemanticAPIError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="SHARE_NOT_FOUND",
+            category="not_found",
+            message="Collaborator share record not found.",
+            remediation="Refresh the collaborator list.",
+        )
+    await db.delete(share)
+    await db.commit()
+    return {"revoked": target_user_id}
 
 
 # ---------------------------------------------------------------------------
@@ -164,13 +425,18 @@ async def conduct_interview(
     req: InterviewRequest,
     project_id: uuid.UUID | None = None,
     _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> InterviewResponse:
     if project_id is not None:
-        verify_project_access(
-            await planner_service.get_project(project_id, db), session_hash
+        await resolve_project_access(
+            await planner_service.get_project(project_id, db),
+            user=user,
+            session_hash=session_hash,
+            db=db,
+            required_role="editor",
         )
     return planner_service.interview(req)
 
@@ -183,6 +449,7 @@ async def conduct_interview(
 async def conduct_discovery(
     req: InterviewRequest,
     _rate: None = Depends(enforce_ip_rate_limit),
+    _user: User | None = Depends(get_actor_user),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> InterviewResponse:
     return planner_service.discover(req)
@@ -203,12 +470,17 @@ async def generate_plan(
     project_id: uuid.UUID,
     req: PlanRequest,
     _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="editor",
     )
     try:
         return await planner_service.generate_plan(project_id, req, db)
@@ -239,12 +511,17 @@ async def redesign(
     project_id: uuid.UUID,
     req: RedesignRequest,
     _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="editor",
     )
     try:
         version, affected_node_ids = await planner_service.redesign(project_id, req, db)
@@ -277,12 +554,17 @@ async def redesign(
 )
 async def list_design_versions(
     project_id: uuid.UUID,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> list[DesignVersionResponse]:
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="viewer",
     )
     return await planner_service.list_design_versions(project_id, db)
 
@@ -294,12 +576,17 @@ async def list_design_versions(
 )
 async def get_latest_design_version(
     project_id: uuid.UUID,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="viewer",
     )
     v = await planner_service.get_latest_design_version(project_id, db)
     if not v:
@@ -320,13 +607,18 @@ async def patch_architecture(
     project_id: uuid.UUID,
     req: ArchitecturePatchRequest,
     _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> PatchResultResponse:
     """Applies an atomic mutation (replace, scale, connect) to the latest design."""
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="editor",
     )
     service = PatchService(db)
     try:
@@ -358,13 +650,18 @@ class CostCalculationRequest(BaseModel):
 async def get_project_capacity(
     project_id: uuid.UUID,
     workload: WorkloadInput | None = None,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ArchitectureCapacityReport:
     """Calculates peak RPS, PCU, and component safety headroom for the latest design."""
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="viewer",
     )
     latest = await planner_service.get_latest_design_version(project_id, db)
     if not latest:
@@ -383,13 +680,18 @@ async def get_project_capacity(
 async def get_project_cost(
     project_id: uuid.UUID,
     req: CostCalculationRequest | None = None,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ArchitectureCostReport:
     """Calculates multi-cloud pricing comparison, egress, and FinOps optimizations."""
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="viewer",
     )
     latest = await planner_service.get_latest_design_version(project_id, db)
     if not latest:
@@ -411,14 +713,19 @@ async def ask_project_advisor(
     project_id: uuid.UUID,
     req: AdvisorAskRequest,
     _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
     advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
 ) -> AdvisorAskResponse:
     """Understand project context and memory, search RAG, and advise."""
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="editor",
     )
     try:
         return await advisor_service.ask(project_id, req, db)
@@ -438,14 +745,19 @@ async def ask_project_advisor(
 )
 async def get_project_memory(
     project_id: uuid.UUID,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
     advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
 ) -> AdvisorMemoryResponse:
     """Return persisted project memory entries."""
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="viewer",
     )
     try:
         return await advisor_service.get_memory(project_id, db)
@@ -459,14 +771,19 @@ async def get_project_memory(
 )
 async def clear_project_memory(
     project_id: uuid.UUID,
+    user: User | None = Depends(get_actor_user),
     session_hash: str | None = Depends(get_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
     advisor_service: ArchitectureAdvisorService = Depends(get_advisor_service),
 ) -> dict[str, int]:
     """Delete stored advisor memory entries for a project."""
-    verify_project_access(
-        await planner_service.get_project(project_id, db), session_hash
+    await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="editor",
     )
     try:
         deleted = await advisor_service.clear_memory(project_id, db)

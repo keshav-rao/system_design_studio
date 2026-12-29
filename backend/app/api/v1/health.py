@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.redis import redis_client
+from app.repositories.mongo_repository import MongoDocumentStore
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -30,6 +31,7 @@ async def readiness_check(
         "database": "unknown",
         "qdrant": "unknown",
         "redis": "unknown",
+        "mongodb": "unknown",
     }
 
     # Check Database
@@ -69,6 +71,8 @@ async def readiness_check(
                 if settings.DEBUG
                 else "optional cache unavailable"
             )
+
+    checks["mongodb"] = await MongoDocumentStore().ping()
 
     overall_healthy = checks["database"] == "healthy" and checks["qdrant"] == "healthy"
     return {
