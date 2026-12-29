@@ -1,8 +1,9 @@
-import { Boxes, FolderOpen, Plus, Search, SquareDashedMousePointer } from 'lucide-react'
+import { Boxes, FolderOpen, Plus, Search, Share2, SquareDashedMousePointer } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { ProjectResponse } from '../types/api'
 import { DeleteDialog } from './SaveDialogs'
+import { ShareModal } from './ShareModal'
 import './project.css'
 
 type Props = { currentId?: string; onCanvas: (p: ProjectResponse) => void; onDesign: (p: ProjectResponse) => void; onNew: () => void; onDeleted: (p: ProjectResponse) => void }
@@ -14,6 +15,7 @@ export function MyProjects({ currentId, onCanvas, onDesign, onNew, onDeleted }: 
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState<ProjectResponse | null>(null)
+  const [sharing, setSharing] = useState<ProjectResponse | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [problem, setProblem] = useState('')
 
@@ -55,10 +57,11 @@ export function MyProjects({ currentId, onCanvas, onDesign, onNew, onDeleted }: 
     <ul className="projects-grid">{shown.map(p => <li key={p.id} className="project-card">
       <h2><FolderOpen size={16}/> <span title={p.name}>{p.name}</span>{p.id === currentId && <small>Open now</small>}</h2>
       {p.description && <p>{p.description}</p>}
-      <div className="project-meta">{[p.has_canvas && 'Saved canvas', p.versions_count > 0 && `${p.versions_count} design version${p.versions_count > 1 ? 's' : ''}`, !p.has_canvas && !p.versions_count && 'No design yet'].filter(Boolean).join(' · ')}<br/>Updated {when(p.updated_at)}</div>
+      <div className="project-meta">{[p.access_role && p.access_role !== 'owner' && `Shared (${p.access_role})${p.owner_username ? ` by @${p.owner_username}` : ''}`, p.shared_with_count ? `Shared with ${p.shared_with_count}` : '', p.has_canvas && 'Saved canvas', p.versions_count > 0 && `${p.versions_count} design version${p.versions_count > 1 ? 's' : ''}`, !p.has_canvas && !p.versions_count && 'No design yet'].filter(Boolean).join(' · ')}<br/>Updated {when(p.updated_at)}</div>
       <div className="project-actions">
         {(p.has_canvas || p.versions_count > 0) && <button className="button button-primary button-small" onClick={() => onCanvas(p)}><SquareDashedMousePointer size={14}/> Open canvas</button>}
         {p.versions_count > 0 && <button className="button button-secondary button-small" onClick={() => onDesign(p)}><Boxes size={14}/> View design</button>}
+        {(!p.access_role || p.access_role === 'owner') && <button className="button button-secondary button-small" onClick={() => setSharing(p)}><Share2 size={14}/> Share</button>}
         <button
           type="button"
           className="project-delete-svg"
@@ -79,6 +82,7 @@ export function MyProjects({ currentId, onCanvas, onDesign, onNew, onDeleted }: 
         </button>
       </div>
     </li>)}</ul>
+    {sharing && <ShareModal projectId={sharing.id} projectName={sharing.name} onClose={() => { setSharing(null); load() }}/>}
     {target && <DeleteDialog name={target.name} updated={when(target.updated_at)} contents={[target.has_canvas && 'saved canvas', target.versions_count > 0 && `${target.versions_count} design version${target.versions_count > 1 ? 's' : ''}`].filter(Boolean).join(' and ')} open={target.id === currentId} busy={deleting} error={problem} onCancel={() => setTarget(null)} onDelete={() => void remove(target)}/>}
   </main>
 }

@@ -2,7 +2,41 @@
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '')
 const DEMO_SESSION_KEY = 'sds-demo-session-token'
+const AUTH_TOKEN_KEY = 'sds-auth-token'
 let fallbackSessionToken: string | null = null
+let fallbackAuthToken: string | null = null
+
+export function getAuthToken(): string | null {
+  try {
+    if (typeof window !== 'undefined' && window.location.hash.includes('auth_token=')) {
+      const hash = new URLSearchParams(window.location.hash.slice(1))
+      const tok = hash.get('auth_token')
+      if (tok) {
+        setAuthToken(tok)
+        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+        return tok
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(AUTH_TOKEN_KEY)
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return fallbackAuthToken
+}
+
+export function setAuthToken(token: string | null): void {
+  fallbackAuthToken = token
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (token) localStorage.setItem(AUTH_TOKEN_KEY, token)
+      else localStorage.removeItem(AUTH_TOKEN_KEY)
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function createRandomToken(): string {
   const bytes = new Uint8Array(24)
@@ -26,18 +60,40 @@ export function getDemoSessionToken(): string {
   return fallbackSessionToken
 }
 
+function formatApiError(statusCode: number, text: string): string {
+  try {
+    const parsed = JSON.parse(text) as {
+      detail?: unknown
+      error?: { message?: string; remediation?: string }
+    }
+    if (parsed?.error?.message) {
+      const rem = parsed.error.remediation ? ` ${parsed.error.remediation}` : ''
+      return `API ${statusCode}: ${parsed.error.message}${rem}`
+    }
+    if (typeof parsed?.detail === 'string') {
+      return `API ${statusCode}: ${parsed.detail}`
+    }
+  } catch {
+    // Fall back to raw text
+  }
+  return `API ${statusCode}: ${text}`
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const authToken = getAuthToken()
   const res = await fetch(`${BASE}${path}`, {
+    credentials: 'include',
     ...options,
     headers: {
       'Content-Type': 'application/json',
       'X-Demo-Session': getDemoSessionToken(),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...options?.headers,
     },
   })
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(`API ${res.status}: ${text}`)
+    throw new Error(formatApiError(res.status, text))
   }
   return res.json() as Promise<T>
 }
@@ -45,11 +101,15 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 // ── Projects ────────────────────────────────────────────────────────────────
 
 import type {
+  AuthProvidersResponse,
+  AuthSessionResponse,
   CanvasResponse,
   CanvasSave,
   CanvasSaved,
+  MagicLinkRequestResponse,
   ProjectCreate,
   ProjectResponse,
+  ProjectShareResponse,
   InterviewRequest,
   InterviewResponse,
   PlanRequest,
@@ -57,6 +117,7 @@ import type {
   DesignVersionResponse,
   ArchitecturePatchRequest,
   PatchResultResponse,
+  UserResponse,
   WorkloadInput,
   ArchitectureCapacityReport,
   ArchitectureCostReport,
@@ -69,6 +130,48 @@ import type { CostReport } from '../cost/model'
 import type { ComponentItem, ComponentListResponse } from '../types/catalog'
 
 export const api = {
+  // Authentication & identity
+  getAuthProviders: () => request<AuthProvidersResponse>('/auth/providers'),
+  getMe: () => request<UserResponse>('/auth/me'),
+  setUsername: (username: string) =>
+    request<UserResponse>('/auth/username', {
+      method: 'POST',
+      body: JSON.stringify({ username }),
+    }),
+  devLogin: async () => {
+    const session = await request<AuthSessionResponse>('/auth/dev-login', { method: 'POST' })
+    setAuthToken(session.access_token)
+    return session
+  },
+  requestMagicLink: (identifier: string) =>
+    request<MagicLinkRequestResponse>('/auth/magic-link/request', {
+      method: 'POST',
+      body: JSON.stringify({ identifier }),
+    }),
+  verifyMagicLink: async (token: string) => {
+    const session = await request<AuthSessionResponse>('/auth/magic-link/verify', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    })
+    setAuthToken(session.access_token)
+    return session
+  },
+  logout: async () => {
+    await request<{ logged_out: boolean }>('/auth/logout', { method: 'POST' }).catch(() => undefined)
+    setAuthToken(null)
+  },
+  oauthLoginUrl: (provider: 'google' | 'github') => `${BASE}/auth/oauth/${provider}/login`,
+
+  // Project sharing
+  listProjectShares: (projectId: string) =>
+    request<ProjectShareResponse[]>(`/projects/${projectId}/shares`),
+  shareProject: (projectId: string, identifier: string, role: 'viewer' | 'editor' = 'editor') =>
+    request<ProjectShareResponse>(`/projects/${projectId}/shares`, {
+      method: 'POST',
+      body: JSON.stringify({ identifier, role }),
+    }),
+  revokeProjectShare: (projectId: string, userId: string) =>
+    request<{ revoked: string }>(`/projects/${projectId}/shares/${userId}`, { method: 'DELETE' }),
   // Infrastructure cost
   estimateCost: (body: string) => request<CostReport>('/cost/estimate', { method: 'POST', body }),
 

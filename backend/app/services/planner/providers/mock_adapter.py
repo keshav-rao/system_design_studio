@@ -1,8 +1,13 @@
 """Deterministic Mock adapter for testing and offline development."""
 
 import json
+import re
 from typing import Any
 
+from app.services.guardrails.prompt_guard import (
+    USER_REQUIREMENTS_BEGIN,
+    USER_REQUIREMENTS_END,
+)
 from app.services.planner.providers.base import BaseLLMAdapter
 
 
@@ -15,6 +20,23 @@ class MockLLMAdapter(BaseLLMAdapter):
 
     async def is_available(self) -> bool:
         return True
+
+    @staticmethod
+    def _extract_target_description(prompt: str) -> str:
+        """Isolate the user's system description from catalog/RAG prompt sections."""
+        target = prompt
+        if USER_REQUIREMENTS_BEGIN in prompt and USER_REQUIREMENTS_END in prompt:
+            target = prompt.split(USER_REQUIREMENTS_BEGIN, 1)[1].split(
+                USER_REQUIREMENTS_END, 1
+            )[0]
+        marker = "Design an architecture for the following system:"
+        if marker in target:
+            after = target.split(marker, 1)[1]
+            for stop in ("\nNon-Functional Requirements:", "\nFunctional requirements:"):
+                if stop in after:
+                    after = after.split(stop, 1)[0]
+            return after.strip()
+        return target
 
     async def generate(
         self,
@@ -29,18 +51,23 @@ class MockLLMAdapter(BaseLLMAdapter):
                 "Thinking... [Broken output without closing bracket: { 'title': 'Draft'"
             )
 
-        prompt_lower = prompt.lower()
-        if (
-            "tinder" in prompt_lower
-            or "dating" in prompt_lower
-            or "match" in prompt_lower
-        ):
+        target_lower = self._extract_target_description(prompt).lower()
+        if re.search(r"\b(tinder|dating|swipe|matchmaking)\b", target_lower):
             return json.dumps(self._build_dating_app_proposal(), indent=2)
 
-        if (
-            "video" in prompt_lower
-            or "youtube" in prompt_lower
-            or "transcoding" in prompt_lower
+        if any(
+            kw in target_lower
+            for kw in (
+                "video",
+                "youtube",
+                "transcod",
+                "audiovisual",
+                "live stream",
+                "livestream",
+                "hls",
+                "dash",
+                "streaming",
+            )
         ):
             return json.dumps(self._build_video_streaming_proposal(), indent=2)
 

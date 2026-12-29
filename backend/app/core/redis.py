@@ -58,14 +58,19 @@ async def set_cached_json(key: str, value: dict[str, Any]) -> None:
         logger.debug("Redis cache write skipped: %s", exc)
 
 
-async def invalidate_knowledge_cache() -> None:
+async def invalidate_knowledge_cache() -> int:
     """Drop cached retrievals after the knowledge index changes."""
+    if not settings.REDIS_ENABLED:
+        return 0
     try:
         client = redis_client()
         if client is None:
-            return
+            return 0
         keys = [key async for key in client.scan_iter("sds:knowledge:v1:*")]
         if keys:
-            await client.delete(*keys)
+            deleted = await client.delete(*keys)
+            return int(deleted)
+        return 0
     except Exception as exc:
         logger.debug("Redis cache invalidation skipped: %s", exc)
+        return 0

@@ -197,6 +197,9 @@ class ProjectResponse(BaseModel):
     versions_count: int = 0
     has_canvas: bool = False
     canvas_saved_at: datetime | None = None
+    owner_username: str | None = None
+    access_role: str = "owner"
+    shared_with_count: int = 0
 
 
 class PlanRequest(BaseModel):

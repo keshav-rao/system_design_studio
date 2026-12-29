@@ -1,10 +1,16 @@
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from typing import Any
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.errors import SemanticAPIError
 from app.core.security import enforce_ip_rate_limit, require_admin_access
+from app.services.knowledge.cdc_service import KnowledgeCDCService, verify_sync_signature
 from app.schemas.knowledge import (
     CollectionType,
     EvalRunResult,
@@ -191,3 +197,57 @@ async def run_evaluation(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Evaluation failed. Review the service logs and retry.",
         ) from e
+
+
+class KnowledgeSyncEventRequest(BaseModel):
+    event_type: str = Field(..., min_length=3, max_length=64)
+    source_id: str | None = Field(default=None, max_length=64)
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post(
+    "/sync/events",
+    status_code=status.HTTP_200_OK,
+    summary="Receive cross-environment CDC knowledge sync events and clear cache",
+)
+async def receive_sync_event(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    service: KnowledgeService = Depends(get_knowledge_service),
+) -> dict[str, Any]:
+    raw_body = await request.body()
+    secret = (settings.SYNC_SHARED_SECRET or "").strip()
+    if secret:
+        sig = request.headers.get("X-Sync-Signature")
+        if not verify_sync_signature(raw_body, sig, secret):
+            raise SemanticAPIError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="INVALID_SYNC_SIGNATURE",
+                category="authorization",
+                message="Knowledge sync signature verification failed.",
+                remediation="Provide a valid X-Sync-Signature matching SYNC_SHARED_SECRET.",
+            )
+    else:
+        require_admin_access(request)
+
+    body = KnowledgeSyncEventRequest.model_validate_json(raw_body)
+    return await KnowledgeCDCService().apply_incoming_event(
+        db,
+        service,
+        event_type=body.event_type,
+        source_id=body.source_id,
+        payload=body.payload,
+    )
+
+
+@router.get(
+    "/cdc/events",
+    status_code=status.HTTP_200_OK,
+    summary="List recent knowledge CDC outbox events",
+)
+async def list_cdc_events(
+    limit: int = Query(default=50, ge=1, le=200),
+    _admin: None = Depends(require_admin_access),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    return await KnowledgeCDCService.list_recent_events(db, limit=limit)

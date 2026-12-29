@@ -20,6 +20,7 @@ from app.schemas.knowledge import (
     SourceResponse,
 )
 from app.services.guardrails.engine import guardrails_engine
+from app.services.knowledge.cdc_service import KnowledgeCDCService
 from app.services.knowledge.ingestion.corpus_loader import iter_corpus_documents
 from app.services.knowledge.ingestion.llama_chunker import LlamaIndexChunker
 from app.services.knowledge.interfaces.embedder import BaseEmbedder
@@ -136,6 +137,19 @@ class KnowledgeService:
 
         await db.commit()
         await db.refresh(source)
+        await KnowledgeCDCService().emit_event(
+            db,
+            event_type="knowledge.upserted",
+            source_id=str(source.id),
+            payload={
+                "title": source.title,
+                "collection": str(source.collection),
+                "checksum": source.version or "",
+                "chunk_count": source.chunk_count,
+                "licence": source.licence,
+                "tags": request.tags,
+            },
+        )
         return SourceResponse.model_validate(source)
 
     async def search(self, query: SearchQuery) -> SearchResponse:
@@ -353,6 +367,19 @@ class KnowledgeService:
             source.chunk_count = chunk_count
             stats["chunks"] += chunk_count
             await db.commit()
+            await KnowledgeCDCService().emit_event(
+                db,
+                event_type="knowledge.upserted",
+                source_id=str(source.id),
+                payload={
+                    "title": source.title,
+                    "collection": str(source.collection),
+                    "checksum": doc.content_hash,
+                    "chunk_count": chunk_count,
+                    "rel_path": doc.rel_path,
+                },
+                dispatch_remote=False,
+            )
             logger.info("Indexed %s (%d chunks)", doc.rel_path, chunk_count)
 
         # Only a full scan of the configured corpus may prune; an alternate --path
@@ -377,7 +404,15 @@ class KnowledgeService:
             if source.id in seen or not _is_corpus_source(source):
                 continue
             await self.vector_store.delete_by_source(str(source.id))
+            deleted_id = str(source.id)
             await db.delete(source)
+            await KnowledgeCDCService().emit_event(
+                db,
+                event_type="knowledge.deleted",
+                source_id=deleted_id,
+                payload={"title": source.title},
+                dispatch_remote=False,
+            )
             removed += 1
         await db.commit()
         return removed
