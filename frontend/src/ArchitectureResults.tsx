@@ -10,27 +10,29 @@ import { cleanSettings, type CostSettings } from './cost/model'
 import { useCost } from './cost/useCost'
 import { toDiagramEdge, toDiagramNode } from './diagram/canvas'
 import type { DiagramEdge, DiagramNode } from './diagram/model'
-import { applyEdits, type Edits } from './schema/edits'
+import { applyEdits, cleanEdits, type Content, type Edits } from './schema/edits'
 import { fromDocument } from './project/canvasDocument'
 import { ArchitectureDiagram } from './diagram/ArchitectureDiagram'
 import { buildSchema } from './schema/schemaModel'
 import { FlowsView } from './schema/FlowsView'
 import { SchemaView } from './schema/SchemaView'
 import { LldView } from './lld/LldView'
+import { WorkflowView } from './workflow/WorkflowView'
 import type { DesignVersionResponse, ProjectResponse } from './types/api'
 
 type Props = { design: DesignVersionResponse; onCanvas: (design: DesignVersionResponse) => void; onBack: () => void }
 export function ArchitectureResults({ design, onCanvas, onBack }: Props) {
   const [currentDesign, setCurrentDesign] = useState(design)
-  const [tab, setTab] = useState<'business'|'architecture'|'lld'|'schema'|'flows'|'details'|'deployment'|'approaches'|'cost'|'sources'|'advisor'|'agent'>('business')
+  const [tab, setTab] = useState<'business'|'workflow'|'architecture'|'lld'|'schema'|'flows'|'details'|'deployment'|'approaches'|'cost'|'sources'|'advisor'|'agent'>('business')
   useEffect(() => {
     setCurrentDesign(design)
     void api.getLatestDesign(design.project_id).then(latest => {
       if (latest.version_number > design.version_number) setCurrentDesign(latest)
     }).catch(() => undefined)
   }, [design])
-  const isSocial = /dating|tinder|swipe|match|social network/i.test(`${currentDesign.title} ${currentDesign.summary}`)
-  const isVideo = /video|youtube|streaming|transcod/i.test(`${currentDesign.title} ${currentDesign.summary}`)
+  const isTicketing = /\b(seatflow|ticket(s|ing)?|event booking|seat reservation|venue|double booking|qr[- ]?code ticket)\b/i.test(`${currentDesign.title} ${currentDesign.summary}`)
+  const isSocial = !isTicketing && /\b(dating|tinder|swipe|match|social network)\b/i.test(`${currentDesign.title} ${currentDesign.summary}`)
+  const isVideo = !isTicketing && /\b(video streaming|youtube|transcod\w*|hls|mpeg[- ]?dash|playback session)\b/i.test(`${currentDesign.title} ${currentDesign.summary}`)
   const sourceList = currentDesign.evidence_links ?? []
   const nameOf = (id: string) => currentDesign.nodes.find(n => n.id === id)?.label || currentDesign.nodes.find(n => n.id === id)?.slug || id
   const regions = currentDesign.requirements.regions || 1
@@ -69,6 +71,32 @@ export function ArchitectureResults({ design, onCanvas, onBack }: Props) {
     ...(ownCost ?? canvasSource?.cost), users: currentDesign.requirements.expected_users ?? undefined, availability: currentDesign.requirements.availability_target ?? undefined,
   }), [ownCost, canvasSource, currentDesign])
   const chooseCost = (c: CostSettings) => { setOwnCost(c); try { localStorage.setItem(costKey, JSON.stringify(c)) } catch { /* private browsing: kept until the page closes */ } }
+  // Workflow edits made here persist in localStorage and sync with the saved canvas when available.
+  const editsKey = `system-design-studio-edits-${currentDesign.project_id}`
+  const [ownEdits, setOwnEdits] = useState<Edits>({})
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(editsKey)
+      setOwnEdits(raw ? cleanEdits(JSON.parse(raw)) : {})
+    } catch { setOwnEdits({}) }
+  }, [editsKey])
+  const mergedEdits = useMemo<Edits>(() => ({ ...(canvasSource?.edits ?? {}), ...ownEdits }), [canvasSource, ownEdits])
+  const persistWorkflowEdits = (updater: (prev: Edits) => Edits) => {
+    setOwnEdits(prev => {
+      const base = { ...(canvasSource?.edits ?? {}), ...prev }
+      const next = cleanEdits(updater(base))
+      try { localStorage.setItem(editsKey, JSON.stringify(next)) } catch { /* private browsing */ }
+      return next
+    })
+  }
+  const onWorkflowEdit = (id: string, content: Content | null) =>
+    persistWorkflowEdits(prev => ({ ...prev, [id]: content }))
+  const onWorkflowResetId = (id: string) =>
+    persistWorkflowEdits(prev => { const { [id]: _, ...rest } = prev; return rest })
+  const onWorkflowResetAll = () =>
+    persistWorkflowEdits(prev => Object.fromEntries(
+      Object.entries(prev).filter(([id, c]) => !(id.startsWith('wf:') || (c !== null && c.kind === 'workflow'))),
+    ))
   const cost = useCost(tab === 'cost' && canvasReady ? currentDesign.nodes : null, costSettings)
   const agentSource = useMemo<AgentSource | null>(() => {
     if (!canvasReady) return null
@@ -94,8 +122,12 @@ export function ArchitectureResults({ design, onCanvas, onBack }: Props) {
   const recommendation = scale >= 1000000 ? 'Use bounded service domains with async event processing and explicit scaling limits' : scale >= 100000 ? 'Begin with a modular core and extract independently scaling workloads as measured load requires' : 'Start with a modular monolith and a managed relational database'
   return <main className="architecture-page"><header className="results-header"><button className="text-action" onClick={onBack}>← Discovery</button><div><span className="brand-mark"><Boxes size={17}/></span><b>{currentDesign.title}</b></div><button className="button button-secondary button-small" onClick={()=>onCanvas(currentDesign)}>Open editable canvas <ArrowRight size={14}/></button></header>
     <section className="results-hero"><div className="section-kicker">ARCHITECTURE PROPOSAL · VERSION {currentDesign.version_number}</div><h1>{currentDesign.title}</h1><p>{currentDesign.summary}</p><div className="results-metrics"><span>{currentDesign.nodes.length} components</span><span>{currentDesign.edges.length} connections</span><span>{regions > 1 ? `${regions} regions` : 'Single region starting point'}</span></div></section>
-    <nav className="results-tabs">{([['business','Business view'],['architecture','Technical HLD'],['lld','Technical LLD'],['schema','Data & contracts'],['flows','Operation flows'],['details','Architecture details'],['deployment','Deployment'],['approaches','Approaches'],['cost','Approx. cost'],['sources','Sources'],['advisor','Ask Advisor'],['agent','Agent']] as const).map(([id,label])=><button className={tab===id?'active':''} key={id} onClick={()=>setTab(id)}>{label}</button>)}</nav>
-    {tab==='business'&&<section className="result-panel business-view"><div className="section-kicker">BUSINESS ARCHITECTURE · SAME DESIGN VERSION {currentDesign.version_number}</div><h2>What people do and what the platform does</h2><p className="result-muted">This view explains the product behavior in everyday terms. Each stage is supported by the same saved architecture shown in Technical HLD and Operation flows.</p>{(isVideo?[
+    <nav className="results-tabs">{([['business','Business view'],['workflow','App workflow'],['architecture','Technical HLD'],['lld','Technical LLD'],['schema','Data & contracts'],['flows','Operation flows'],['details','Architecture details'],['deployment','Deployment'],['approaches','Approaches'],['cost','Approx. cost'],['sources','Sources'],['advisor','Ask Advisor'],['agent','Agent']] as const).map(([id,label])=><button className={tab===id?'active':''} key={id} onClick={()=>setTab(id)}>{label}</button>)}</nav>
+    {tab==='business'&&<section className="result-panel business-view"><div className="section-kicker">BUSINESS ARCHITECTURE · SAME DESIGN VERSION {currentDesign.version_number}</div><h2>What people do and what the platform does</h2><p className="result-muted">This view explains the product behavior in everyday terms. Each stage is supported by the same saved architecture shown in Technical HLD and Operation flows.</p>{(isTicketing?[
+      {title:'Customers discover events and view seating',copy:'A customer searches or filters concerts, sports, or conferences and opens an interactive seat map showing real-time availability.',covers:['event','search','venue','seat','websocket']},
+      {title:'Seats are held atomically and paid idempotently',copy:'Selecting seats creates a temporary hold backed by database uniqueness constraints so two people cannot book the same seat. Payment uses idempotency keys and webhooks.',covers:['booking','hold','payment','redis','postgres']},
+      {title:'Digital QR tickets are issued and verified',copy:'Confirmed bookings emit events that generate unique QR tickets and send email, SMS, or push alerts. Venue scanners perform atomic single-use check-in.',covers:['ticket','qr','notification','organizer','analytics']},
+    ]:isVideo?[
       {title:'Creators publish a video',copy:'A creator starts an upload. The platform stores the original privately, reviews it, prepares playback versions, and publishes it when processing succeeds.',covers:['upload service','moderation','transcod','packaging','published']},
       {title:'Viewers find and watch',copy:'A viewer searches or browses recommendations, requests a video, and receives access only after account and content rules are checked. Video playback is delivered close to the viewer.',covers:['search','recommend','playback','entitlement','cdn']},
       {title:'The service learns and responds',copy:'Viewing, likes, and comments update creator metrics and recommendations. Live activity and notifications continue independently of video processing.',covers:['analytics','ingestion','social','notification','websocket']},
@@ -109,6 +141,7 @@ export function ArchitectureResults({ design, onCanvas, onBack }: Props) {
       {title:'The product improves over time',copy:'Operational signals and user activity can guide service health, reporting, and future product improvements.',covers:['analytics','observability','monitoring']},
     ]).map((stage,index)=>{const present=currentDesign.nodes.filter(n=>stage.covers.some(term=>`${n.slug} ${n.label}`.toLowerCase().includes(term))).map(n=>n.label||n.slug);return <article className="business-stage" key={stage.title}><span>0{index+1}</span><div><h3>{stage.title}</h3><p>{stage.copy}</p><small>Architecture coverage: {present.length?present.join(' · '):'Not explicitly represented in this proposal'}</small></div></article>})}<div className="business-note"><b>How to read this:</b> Product steps are a plain-language summary; the technical and operation views expose the services, stores, and connection payloads that implement them.</div></section>}
     {tab==='architecture'&&<section className="result-panel"><div className="panel-title"><div><span className="section-kicker">TECHNICAL HIGH-LEVEL DESIGN</span><h2>Services, stores, and technologies</h2></div></div><p className="result-muted">The graph and connection register below come from this version’s architecture data. Store descriptions distinguish authoritative records from caches and rebuildable projections.</p><ArchitectureDiagram title={currentDesign.title} version={currentDesign.version_number} nodes={currentDesign.nodes} edges={currentDesign.edges} schema={schema}/><div className="component-list">{currentDesign.nodes.map(n=><article key={n.id}><b>{n.label||n.slug}</b><span>{n.rationale||n.slug}</span><small>{n.layer} · technology: {n.slug} · {n.assumptions?.length?`Assumption: ${n.assumptions.join('; ')}`:'proposed'}</small></article>)}</div></section>}
+    {tab==='workflow'&&<WorkflowView title={currentDesign.title} version={currentDesign.version_number} nodes={currentDesign.nodes} edges={currentDesign.edges} schema={schema} edits={mergedEdits} onEdit={onWorkflowEdit} onResetId={onWorkflowResetId} onResetAll={onWorkflowResetAll} onOpenCanvas={()=>onCanvas(currentDesign)}/>}
     {tab==='lld'&&<LldView title={currentDesign.title} version={currentDesign.version_number} nodes={currentDesign.nodes} edges={currentDesign.edges} schema={schema} entities={currentDesign.architecture_ir?.domain_entities ?? []} edits={canvasSource?.edits}/>}
     {tab==='schema'&&<SchemaView title={currentDesign.title} version={currentDesign.version_number} nodes={currentDesign.nodes} schema={schema}/>}
     {tab==='details'&&<section className="result-panel architecture-details"><div className="section-kicker">ARCHITECTURE WALKTHROUGH</div><h2>What each layer does</h2><p className="result-muted">Responsibilities and connections below are derived from this generated design version. Treat unconfirmed behavior as a design assumption.</p>{detailGroups.map(group=><section className="detail-layer" key={group.title}><div className="detail-layer-heading"><h3>{group.title}</h3><p>{group.description}</p></div><div className="detail-component-grid">{group.nodes.map(n=><article key={n.id}><div><b>{n.label||n.slug}</b><code>{n.slug}</code></div><p>{n.rationale||'Responsibility should be confirmed during implementation.'}</p><small>Connects {connectionsFor(n.id).length ? connectionsFor(n.id).join('  ·  ') : 'not shown in this diagram'}</small></article>)}</div></section>)}<section className="detail-layer key-takeaways"><h3>Key architectural takeaways</h3><div className="takeaway-grid"><article><b>Domain boundaries</b><p>{currentDesign.nodes.filter(n=>n.layer==='application').length} separately labeled application services are shown. Their independent deployment and data ownership should be enforced by implementation boundaries.</p></article>{eventBroker&&<article><b>Event-driven work</b><p>{eventBroker.label} publishes to {eventConsumers.length ? eventConsumers.join(', ') : 'no connected consumers in this diagram'}. Durable writes should use an outbox or equivalent so database updates and event delivery cannot silently diverge.</p></article>}<article><b>Purpose-specific storage</b><p>{currentDesign.nodes.filter(n=>['data','storage'].includes(n.layer)).map(n=>n.label||n.slug).join(', ') || 'One primary data store'} are separated by workload to support the design's read, media, or messaging patterns.</p></article>{postgres&&<article><b>Database ownership</b><p>{postgresWriters.size} service boundaries connect to {postgres.label||postgres.slug}: {Array.from(postgresWriters).map(nameOf).join(', ')||'none explicitly shown'}. Treat each as the owner of a bounded schema, block cross-schema writes, and split physical clusters only when scale evidence justifies it.</p></article>}</div></section></section>}

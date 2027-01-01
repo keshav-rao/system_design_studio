@@ -206,8 +206,13 @@ export function buildSchema(
         .map(([a, v, ttl, note]) => [a, v, `TTL ${ttl}. ${note}`] as [string, string, string])
       model.stores.push({ store: n.id, kind: 'cache', title: 'Key space', rows: rows.length ? rows : [['{service}:{entity}:{id}', 'Serialized entity', 'TTL 5 min. Cache-aside (proposed)']] })
     } else if (kind.get(n.id) === 'bucket') {
-      const video = /video|youtube|stream/.test(text)
-      const rule = BUCKETS.find(([re], i) => i === BUCKETS.length - 1 || (video && re.test(named(n))))!
+      const ticketing = /\b(seatflow|ticket(s|ing)?|event booking|venue)\b/i.test(text)
+      const video = !ticketing && /\b(youtube|netflix|video streaming|video platform|transcod\w*|hls|mpeg[- ]?dash)\b/i.test(text)
+      const rule = BUCKETS.find(([re], i) => {
+        if (i === BUCKETS.length - 1) return true
+        if (i === 0) return ticketing && re.test(named(n))
+        return video && re.test(named(n))
+      })!
       model.stores.push({ store: n.id, kind: 'files', title: 'Object layout', rows: rule[1] })
     } else if (kind.get(n.id) === 'warehouse') {
       const names = model.events.filter(e => e.consumers.includes(n.id) || links.some(l => l.target_id === n.id && e.consumers.includes(l.source_id))).map(e => e.name).join(' ')
@@ -217,7 +222,7 @@ export function buildSchema(
         rows: spec.split(/,\s(?=\w+ )/).map(c => { const [a, ...b] = c.split(' '); return [a, b.join(' '), a === 'event_date' ? 'Partition key' : ''] as [string, string, string] }),
       })
     } else if (kind.get(n.id) === 'database' && !engineOf(n)) {
-      const [, index, spec] = INDEXES.find(([re]) => re.test(k)) ?? INDEXES[1]
+      const [, index, spec] = INDEXES.find(([re]) => re.test(k)) ?? INDEXES.find(([, name]) => name === 'documents')!
       model.stores.push({ store: n.id, kind: 'index', title: index, rows: spec.split(', ').map((c, i) => { const [a, b] = c.split(' '); return [a, b, i ? '' : 'Document ID'] as [string, string, string] }) })
     }
   }

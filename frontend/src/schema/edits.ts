@@ -2,16 +2,19 @@
 // board, SQL, exports and agent package all show the same thing.
 import { shapeOf, type DiagramEdge, type DiagramNode } from '../diagram/model.ts'
 import type { LldAttribute, LldClass, LldMethod, LldModel, LldStereotype } from '../lld/lldModel.ts'
+import type { WorkflowEdge, WorkflowEdgeStyle, WorkflowModel, WorkflowNode, WorkflowNodeKind } from '../workflow/workflowModel.ts'
 import { engineOf, parseEnvelope, type Column, type SchemaModel, type StoreCard } from './schemaModel.ts'
 
 export type ColumnText = { name: string; native: string; pk: boolean; unique: boolean; nullable: boolean; indexed: boolean; ref?: string; options?: string[] }
 export type FieldText = { name: string; native: string; nullable: boolean }
+export type WorkflowBranch = { id: string; to: string; label: string; style: WorkflowEdgeStyle }
 export type Content =
   | { kind: 'table'; name: string; context: string; owner: string; store: string; columns: ColumnText[] }
   | { kind: 'event'; name: string; topic: string; key: string; broker: string; producers: string[]; consumers: string[]; fields: FieldText[] }
   | { kind: 'api'; service: string; endpoints: { method: string; path: string; request: string; response: string }[] }
   | { kind: 'store'; store: string; type: StoreCard['kind']; title: string; rows: [string, string, string][] }
   | { kind: 'lld'; name: string; stereotype: LldStereotype; pattern: string; module: string; notes: string; attributes: LldAttribute[]; methods: LldMethod[] }
+  | { kind: 'workflow'; flowId: string; label: string; subtitle: string; nodeKind: WorkflowNodeKind; notes: string; branches: WorkflowBranch[] }
   | { kind: 'note'; title: string; text: string }
   | { kind: 'frame'; title: string; why: string }
   | { kind: 'why'; text: string }
@@ -60,7 +63,9 @@ export function cleanContent(value: unknown): Content | null {
     })
   }
   const LLD_STEREOTYPES: LldStereotype[] = ['interface', 'service', 'repository', 'entity', 'strategy', 'enum', 'controller']
+  const WF_KINDS: WorkflowNodeKind[] = ['screen', 'decision', 'action', 'system', 'terminal']
   const vis = (x: unknown): '+' | '-' | '#' => (x === '+' || x === '-' || x === '#' ? x : '+')
+  const multiline = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, max) : '')
   switch (v.kind) {
     case 'table': return { kind: 'table', name: str(v.name, 60) || 'untitled', context: str(v.context, 60).replace(/\|/g, '/') || 'General', owner: str(v.owner), store: str(v.store), columns: columns(v.columns) }
     case 'event': return { kind: 'event', name: str(v.name, 60) || 'Untitled', topic: str(v.topic, 80), key: str(v.key, 60), broker: str(v.broker), producers: list(v.producers).map(x => str(x)), consumers: list(v.consumers).map(x => str(x)), fields: columns(v.fields).map(({ name, native, nullable }) => ({ name, native, nullable })) }
@@ -81,6 +86,23 @@ export function cleanContent(value: unknown): Content | null {
         const o = (m ?? {}) as Record<string, unknown>
         return { visibility: vis(o.visibility), signature: str(o.signature, 120) || 'execute()', returnType: str(o.returnType, 80) || 'void' }
       }),
+    }
+    case 'workflow': return {
+      kind: 'workflow',
+      flowId: str(v.flowId, 60) || 'auth',
+      label: multiline(v.label, 120).trim() || 'Workflow step',
+      subtitle: multiline(v.subtitle, 280),
+      nodeKind: WF_KINDS.find(k => k === v.nodeKind) ?? 'action',
+      notes: multiline(v.notes, 800),
+      branches: list(v.branches, 30).map((b, i) => {
+        const o = (b ?? {}) as Record<string, unknown>
+        return {
+          id: str(o.id, 120) || `b-${i}`,
+          to: str(o.to, 120),
+          label: str(o.label, 80),
+          style: (o.style === 'dashed' ? 'dashed' : 'solid') as WorkflowEdgeStyle,
+        }
+      }).filter(b => b.to),
     }
     case 'note': return { kind: 'note', title: str(v.title, 120) || 'Note', text: typeof v.text === 'string' ? v.text.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, 4000) : '' }
     case 'frame': return { kind: 'frame', title: str(v.title, 120) || 'Untitled', why: str(v.why, 600) }
@@ -219,12 +241,21 @@ export function chipOf(id: string): { event: string; side: 'producers' | 'consum
   return m ? { event: m[1], side: m[2] === 'from' ? 'producers' : 'consumers', node: m[3] } : null
 }
 
-export type AddKind = 'lld' | 'table' | 'event' | 'api' | 'store' | 'note'
+export type AddKind = 'workflow' | 'lld' | 'table' | 'event' | 'api' | 'store' | 'note'
 /** A new box with sensible contents, or the reason it cannot be added yet. */
 export function newContent(kind: AddKind, nodes: DiagramNode[], schema: SchemaModel): Content | string {
   const of = (...k: string[]) => nodes.filter(n => k.includes(shapeOf(n)))
   const service = of('vm', 'worker')[0] ?? nodes[0]
   switch (kind) {
+    case 'workflow': return {
+      kind,
+      flowId: 'auth',
+      label: 'New Step',
+      subtitle: 'Describe user or system action',
+      nodeKind: 'action',
+      notes: '',
+      branches: [],
+    }
     case 'lld': return {
       kind,
       name: 'CustomService',
@@ -313,4 +344,88 @@ export function lldContentOf(id: string, lld: LldModel): Content | null {
     attributes: c.attributes,
     methods: c.methods,
   } : null
+}
+
+/** Apply user edits (rename, change shape/subtitle/notes, edit branches, add/delete steps) to a WorkflowModel. */
+export function applyWorkflowEdits(base: WorkflowModel, edits: Edits): WorkflowModel {
+  const clean = cleanEdits(edits)
+  const flowIds = new Set(base.flows.map(f => f.id))
+  const flows = base.flows.map(flow => {
+    const editedNodes: WorkflowNode[] = flow.nodes.flatMap(node => {
+      if (clean[node.id] === null) return []
+      const e = clean[node.id]
+      if (e?.kind !== 'workflow') return [node]
+      return [{
+        ...node,
+        label: e.label,
+        subtitle: e.subtitle || undefined,
+        kind: e.nodeKind,
+        notes: e.notes || undefined,
+      }]
+    })
+
+    for (const [id, c] of Object.entries(clean)) {
+      if (!id.startsWith('new:') || c?.kind !== 'workflow') continue
+      const targetFlowId = flowIds.has(c.flowId) ? c.flowId : base.flows[0]?.id
+      if (targetFlowId !== flow.id) continue
+      editedNodes.push({
+        id,
+        flowId: flow.id,
+        label: c.label,
+        subtitle: c.subtitle || undefined,
+        kind: c.nodeKind,
+        notes: c.notes || undefined,
+        proposed: true,
+      })
+    }
+
+    const activeIds = new Set(editedNodes.map(n => n.id))
+    // Keep edges whose source was NOT replaced by a workflow edit (and both endpoints still exist).
+    const keptEdges: WorkflowEdge[] = flow.edges.filter(edge => {
+      if (!activeIds.has(edge.from) || !activeIds.has(edge.to)) return false
+      const srcEdit = clean[edge.from]
+      return !(srcEdit && srcEdit.kind === 'workflow')
+    })
+
+    // Append edited/new outgoing branches for every edited or newly added node in this flow.
+    for (const node of editedNodes) {
+      const e = clean[node.id]
+      if (!e || e.kind !== 'workflow') continue
+      e.branches.forEach((b, idx) => {
+        if (!activeIds.has(b.to) || b.to === node.id) return
+        keptEdges.push({
+          id: b.id || `wfe:${flow.id}:${node.id}-${b.to}-${idx}`,
+          flowId: flow.id,
+          from: node.id,
+          to: b.to,
+          ...(b.label ? { label: b.label } : {}),
+          style: b.style,
+        })
+      })
+    }
+
+    return { ...flow, nodes: editedNodes, edges: keptEdges }
+  })
+
+  return { flows }
+}
+
+export function workflowContentOf(id: string, model: WorkflowModel): Content | null {
+  for (const flow of model.flows) {
+    const n = flow.nodes.find(x => x.id === id)
+    if (!n) continue
+    const branches = flow.edges
+      .filter(e => e.from === id)
+      .map(e => ({ id: e.id, to: e.to, label: e.label ?? '', style: e.style }))
+    return {
+      kind: 'workflow',
+      flowId: flow.id,
+      label: n.label,
+      subtitle: n.subtitle ?? '',
+      nodeKind: n.kind,
+      notes: n.notes ?? '',
+      branches,
+    }
+  }
+  return null
 }

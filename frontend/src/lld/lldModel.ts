@@ -532,7 +532,36 @@ export function buildLldModel(
   }
 
   // Add domain-specific pattern classes (awesome-low-level-design style)
-  if (/video|youtube|stream|transcod/i.test(fullText) && !seenNames.has('MediaPipelineFactory')) {
+  if (/\b(seatflow|ticket(s|ing)?|event booking|seat hold|seat reservation|venue)\b/i.test(fullText) && !seenNames.has('SeatHoldLockStrategy')) {
+    const holdStrategy = addClass({
+      name: 'SeatHoldLockStrategy',
+      stereotype: 'interface',
+      pattern: 'Strategy / Pessimistic + Unique Constraint',
+      module: 'Interfaces & Strategies',
+      attributes: [],
+      methods: [
+        { visibility: '+', signature: 'acquireHold(eventId: UUID, seatId: UUID, userId: UUID, ttlSec: number)', returnType: 'Promise<SeatHold>' },
+        { visibility: '+', signature: 'releaseExpiredHolds(now: Instant)', returnType: 'Promise<number>' },
+      ],
+      notes: 'Guarantees zero double booking via PostgreSQL partial unique index on active (event_id, seat_id); Redis TTL only accelerates UI countdowns.',
+    })
+    const bookingGuard = addClass({
+      name: 'BookingIdempotencyGuard',
+      stereotype: 'service',
+      pattern: 'Idempotency Key / Transactional Outbox',
+      module: 'Core Services',
+      attributes: [{ visibility: '-', name: 'ttlSeconds', type: 'number' }],
+      methods: [{ visibility: '+', signature: 'acquireOrReplay(idempotencyKey: string)', returnType: 'Promise<BookingResult | null>' }],
+      notes: 'Prevents duplicate charges and double ticket issuance across payment retries and webhook replays.',
+    })
+    const bookingSvc = [...serviceClassByNodeId.values()].find(c => /booking|hold/i.test(c.name)) ?? [...serviceClassByNodeId.values()][0]
+    if (bookingSvc) {
+      addRel(bookingSvc.id, holdStrategy.id, 'association', 'reserves via')
+      addRel(bookingSvc.id, bookingGuard.id, 'association', 'guards writes')
+    }
+    addPattern('Atomic Seat Hold + Unique Constraint', `${holdStrategy.name}`, 'Prevents concurrent double booking under peak on-sale contention.')
+    addPattern('Idempotency Key + Outbox', `${bookingGuard.name}`, 'Keeps payment webhooks, booking confirmations, and QR issuance consistent.')
+  } else if (/\b(youtube|netflix|video streaming|video platform|transcod\w*|hls|mpeg[- ]?dash)\b/i.test(fullText) && !seenNames.has('MediaPipelineFactory')) {
     const factory = addClass({
       name: 'MediaPipelineFactory',
       stereotype: 'strategy',

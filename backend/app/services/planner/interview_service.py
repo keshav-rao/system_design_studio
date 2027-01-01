@@ -110,19 +110,23 @@ class InterviewService:
             word in context_with_answers
             for word in ("dating", "tinder", "swipe", "matchmaking")
         )
+        ticketing = any(
+            word in context_with_answers
+            for word in ("seatflow", "ticketing", "ticket booking", "event booking", "seat reservation", "seating map", "venue", "double booking")
+        )
         social = dating or "social network" in context_with_answers
         chat = social or any(
             word in context_with_answers
             for word in ("chat", "messaging", "messages", "websocket", "real-time")
         )
-        payments = any(
+        payments = ticketing or any(
             word in context_with_answers
             for word in ("payment", "checkout", "orders", "banking", "wallet", "ledger")
         )
-        media = social or any(
+        media = (social or any(
             word in context_with_answers
-            for word in ("photo", "image", "video", "upload", "media", "streaming")
-        )
+            for word in ("photo", "image", "video", "upload", "media", "video streaming")
+        )) and not ticketing
         needs_core_detail = not any(
             word in description
             for word in (
@@ -230,6 +234,36 @@ class InterviewService:
                         "No user media in the first release",
                     ],
                     explanation="Uploads, moderation, and image delivery change storage, background processing, and security choices.",
+                )
+            )
+
+        if ticketing:
+            questions.append(
+                InterviewQuestion(
+                    id="seat_concurrency",
+                    question="How should concurrent seat reservations prevent double booking?",
+                    category="concurrency",
+                    options=[
+                        "PostgreSQL atomic transactions + unique active hold constraint (Recommended)",
+                        "Redis TTL hold hints backed by PostgreSQL constraint",
+                        "Optimistic locking with retry on conflict",
+                        "Recommend the safest approach",
+                    ],
+                    explanation="Two users racing for the same seat must never both succeed; Redis alone cannot guarantee durability under failover.",
+                )
+            )
+            questions.append(
+                InterviewQuestion(
+                    id="traffic_spikes",
+                    question="How should sudden on-sale traffic spikes be handled?",
+                    category="scalability",
+                    options=[
+                        "CDN virtual waiting room + rate limiting + autoscaling",
+                        "Strict API gateway rate limiting + caching",
+                        "Pre-warmed compute pool with queue-based admission",
+                        "Recommend based on peak sales rate",
+                    ],
+                    explanation="Admission control protects booking transactions when hundreds of thousands of users arrive simultaneously.",
                 )
             )
 

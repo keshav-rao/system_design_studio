@@ -150,6 +150,7 @@ export function renderHtmlReport(opts: {
   version: number
   lldSvg: string
   architectureSvg: string
+  workflowSvg?: string
   lldClasses: { name: string; stereotype: string; pattern: string; module: string; attributes: string[]; methods: string[]; notes: string }[]
   nodes: { label: string; slug: string; layer: string; description: string }[]
 }): string {
@@ -197,6 +198,10 @@ export function renderHtmlReport(opts: {
     <h1>${esc(opts.title)}</h1>
     <p>System Design Studio Export · Design v${opts.version} · Generated ${new Date().toISOString().slice(0, 10)}</p>
   </header>
+  ${opts.workflowSvg ? `<section>
+    <h2>0. App Logic Workflow</h2>
+    <div class="svg-wrap">${opts.workflowSvg}</div>
+  </section>` : ''}
   <section>
     <h2>1. Low-Level Design (UML Class Diagram)</h2>
     <div class="svg-wrap">${opts.lldSvg}</div>

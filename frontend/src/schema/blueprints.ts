@@ -144,7 +144,7 @@ export const BLUEPRINTS: Blueprint[] = [
     apis: ['GET /v1/subscriptions/me | - | subscription', 'POST /v1/subscriptions | plan_code, Idempotency-Key | checkout_url'],
   },
   {
-    id: 'catalog', context: 'Product Catalog', owner: /product|catalog service|inventory/, topic: /e-?comm|shop|store|marketplace|retail/,
+    id: 'catalog', context: 'Product Catalog', owner: /product|catalog service|product inventory|stock service/, topic: /e-?comm|shop|store|marketplace|retail/,
     tables: {
       products: 'id id pk, sku str uq, name str, description text null, price money, currency str, status (draft|active|archived) ix, updated_at ts',
       inventory: 'product_id >products pk, warehouse str pk, on_hand int, reserved int, version int',
@@ -163,10 +163,49 @@ export const BLUEPRINTS: Blueprint[] = [
     cache: ['cart:{account_id} | product_id, quantity | 7 d | Working cart'],
   },
   {
-    id: 'payments', context: 'Payments', owner: /payment|billing/, topic: /e-?comm|payment|checkout/,
-    tables: { payments: 'id id pk, order_id >orders ix, provider str, provider_ref str uq, amount money, currency str, status (authorised|captured|failed|refunded), created_at ts' },
-    apis: ['POST /v1/payments | order_id, Idempotency-Key | payment'],
-    produces: { PaymentCaptured: 'payment_id id, order_id id, amount money, currency str' },
+    id: 'event_catalog', context: 'Events & Organizers', owner: /event management|event service|organizer/, topic: /seatflow|ticketing|ticket booking|event booking/,
+    tables: {
+      organizers: 'id id pk, account_id >accounts uq, organization_name str, payout_account_ref str null, verified bool, created_at ts',
+      events: 'id id pk, organizer_id >organizers ix, venue_id >venues ix, title str, category str, starts_at ts ix, status (draft|published|sold_out|cancelled) ix, created_at ts',
+    },
+    apis: ['GET /v1/events | city, category, date, cursor | items, next_cursor', 'GET /v1/events/{id} | - | event, pricing_tiers', 'POST /v1/events | title, venue_id, starts_at, categories | event', 'PATCH /v1/events/{id} | title, starts_at, status | event'],
+    produces: { EventPublished: 'event_id id, venue_id id, title str, starts_at ts' },
+  },
+  {
+    id: 'venues_seats', context: 'Venues & Seat Inventory', owner: /venue|seat inventory|seating/, topic: /seatflow|ticketing|ticket booking|event booking|venue/,
+    tables: {
+      venues: 'id id pk, name str, city str, capacity int, seating_map_key str null, created_at ts',
+      venue_sections: 'id id pk, venue_id >venues ix, name str, price_tier str, base_price money',
+      seats: 'id id pk, venue_id >venues ix, section_id >venue_sections ix, row_label str, seat_number str, status (active|blocked)',
+    },
+    apis: ['POST /v1/venues | name, city, capacity, sections | venue', 'GET /v1/venues/{id}/seats | - | sections, seats', 'GET /v1/events/{id}/availability | - | seat_statuses, updated_at'],
+    cache: ['event:{event_id}:seats | seat_id->status map | 30 s | Live availability hint; DB authoritative'],
+  },
+  {
+    id: 'bookings', context: 'Bookings & Holds', owner: /booking|reservation|seat hold/, topic: /seatflow|ticketing|ticket booking|event booking|seat reservation/,
+    tables: {
+      seat_holds: 'id id pk, event_id >events ix, seat_id >seats ix, account_id >accounts ix, status (active|expired|converted|released) ix, expires_at ts ix',
+      bookings: 'id id pk, account_id >accounts ix, event_id >events ix, status (pending|seat_held|payment_pending|confirmed|failed|expired|cancelled|refunded) ix, total money, currency str, idempotency_key str uq, created_at ts',
+      booking_items: 'booking_id >bookings pk, seat_id >seats pk, event_id >events ix, unit_price money',
+    },
+    apis: ['POST /v1/seat-holds | event_id, seat_ids, Idempotency-Key | hold_id, expires_at', 'POST /v1/bookings | hold_id, Idempotency-Key | booking', 'GET /v1/bookings/{id} | - | booking, items, status', 'POST /v1/bookings/{id}/cancel | reason | booking, refund_status'],
+    produces: { SeatHeld: 'hold_id id, event_id id, seat_ids json, expires_at ts', SeatHoldExpired: 'hold_id id, event_id id, seat_ids json', BookingConfirmed: 'booking_id id, event_id id, account_id id, total money' },
+  },
+  {
+    id: 'ticketing', context: 'Digital Tickets & Check-In', owner: /ticket|\bqr\b/, topic: /seatflow|ticketing|ticket booking|qr/,
+    tables: {
+      tickets: 'id id pk, booking_id >bookings ix, event_id >events ix, seat_id >seats ix, qr_token_hash str uq, status (issued|scanned|cancelled) ix, scanned_at ts null',
+      ticket_scans: 'id id pk, ticket_id >tickets ix, event_id >events ix, staff_account_id >accounts ix, gate_id str, result (accepted|duplicate|invalid), scanned_at ts ix',
+      refunds: 'id id pk, booking_id >bookings ix, payment_id >payments ix, amount money, reason text null, status (pending|completed|failed) ix, created_at ts',
+    },
+    apis: ['GET /v1/tickets/{id} | - | ticket, qr_code', 'POST /v1/tickets/verify | qr_token, gate_id | valid, status, seat_label'],
+    produces: { TicketScanned: 'ticket_id id, event_id id, gate_id str, scanned_at ts', RefundIssued: 'refund_id id, booking_id id, amount money' },
+  },
+  {
+    id: 'payments', context: 'Payments', owner: /payment|billing/, topic: /e-?comm|payment|checkout|ticket|booking|seatflow/,
+    tables: { payments: 'id id pk, booking_id >bookings null ix, order_id >orders null ix, provider str, provider_ref str uq, amount money, currency str, status (authorised|captured|failed|refunded), idempotency_key str uq, created_at ts' },
+    apis: ['POST /v1/payments | booking_id, Idempotency-Key | payment', 'POST /v1/payments/webhook | provider_event, signature | 200 OK'],
+    produces: { PaymentCaptured: 'payment_id id, booking_id id, amount money, currency str' },
   },
   {
     id: 'ledger', context: 'Banking Ledger', owner: /ledger|bank|wallet/, topic: /\bbank|wallet|ledger|fintech/,
@@ -198,13 +237,16 @@ export const SOURCE_EVENTS: { source: RegExp; label: RegExp; name: string; field
 /** Which events a consumer needs, when its arrow does not name them. */
 export const CONSUMES: [RegExp, string[]][] = [
   [/moderat/, ['VideoUploaded']], [/transcod/, ['ModerationDecided']], [/upload/, ['ModerationDecided', 'VideoReady']],
-  [/search|index/, ['VideoReady']], [/recommend/, ['PlaybackRecorded', 'LikeCreated']],
-  [/analytics|clickhouse|warehouse|olap/, ['PlaybackRecorded', 'CommentCreated', 'LikeCreated', 'SwipeRecorded', 'OrderPlaced']],
-  [/notif/, ['VideoReady', 'CommentCreated', 'MatchCreated', 'MessageSent', 'OrderPlaced']], [/matching/, ['SwipeRecorded']],
+  [/recommend/, ['PlaybackRecorded', 'LikeCreated']],
+  [/analytics|clickhouse|warehouse|olap/, ['PlaybackRecorded', 'CommentCreated', 'LikeCreated', 'SwipeRecorded', 'OrderPlaced', 'BookingConfirmed', 'TicketScanned']],
+  [/notif/, ['VideoReady', 'CommentCreated', 'MatchCreated', 'MessageSent', 'OrderPlaced', 'BookingConfirmed', 'RefundIssued']], [/matching/, ['SwipeRecorded']],
+  [/ticket|\bqr\b/, ['BookingConfirmed']],
+  [/search|index/, ['VideoReady', 'EventPublished']],
   [/subscription/, ['SwipeRecorded']],
 ]
 
 export const BUCKETS: [RegExp, [string, string, string][]][] = [
+  [/event.*asset|ticket.*asset|poster/, [['events/{event_id}/poster.webp', 'Event poster & venue floorplan', 'Public CDN cached'], ['tickets/{booking_id}/{ticket_id}.pdf', 'Generated digital QR ticket PDF', 'Private; read through signed URLs']]],
   [/raw|original|private/, [['originals/{video_id}/{upload_id}', 'Uploaded source video', 'Private; deleted 30 days after publishing']]],
   [/publish|transcoded|hls|dash/, [
     ['vod/{video_id}/master.m3u8', 'HLS master playlist', 'Immutable; served through the CDN'],
@@ -216,12 +258,17 @@ export const BUCKETS: [RegExp, [string, string, string][]][] = [
 ]
 
 export const INDEXES: [RegExp, string, string][] = [
+  [/event/, 'events', 'event_id keyword, title text, category keyword, city keyword, venue_name text, starts_at date, min_price float, popularity_score float'],
   [/geo/, 'profiles_geo', 'profile_id keyword, location geo_point, age integer, active_at date, interests keyword'],
   [/search|elastic|meili/, 'videos', 'video_id keyword, title text, description text, channel_id keyword, channel_title text, language keyword, published_at date, view_count long'],
   [/vector|qdrant/, 'documents', 'chunk_id keyword, document_id keyword, embedding dense_vector, text text, source keyword'],
 ]
 
 export const WAREHOUSE: [RegExp, Record<string, string>][] = [
+  [/BookingConfirmed|TicketScanned/, {
+    fact_ticket_sales: 'event_date Date, event_id UUID, booking_id UUID, seat_count UInt16, revenue Decimal(18,2), currency LowCardinality(String)',
+    agg_event_attendance: 'event_date Date, event_id UUID, tickets_issued UInt64, tickets_scanned UInt64',
+  }],
   [/PlaybackRecorded/, {
     fact_playback: 'event_date Date, channel_id UUID, video_id UUID, user_id UUID, session_id UUID, position_s UInt32, buffer_ms UInt32',
     agg_video_daily: 'event_date Date, video_id UUID, views UInt64, watch_seconds UInt64, unique_viewers AggregateFunction',
