@@ -9,6 +9,7 @@ from app.services.guardrails.prompt_guard import (
     USER_REQUIREMENTS_END,
 )
 from app.services.planner.providers.base import BaseLLMAdapter
+from app.services.validator.domain_guard import extract_domain_fingerprint
 
 
 class MockLLMAdapter(BaseLLMAdapter):
@@ -51,27 +52,198 @@ class MockLLMAdapter(BaseLLMAdapter):
                 "Thinking... [Broken output without closing bracket: { 'title': 'Draft'"
             )
 
-        target_lower = self._extract_target_description(prompt).lower()
-        if re.search(r"\b(tinder|dating|swipe|matchmaking)\b", target_lower):
+        target_text = self._extract_target_description(prompt)
+        fingerprint = extract_domain_fingerprint(target_text)
+        if fingerprint.domain == "event_ticketing":
+            return json.dumps(self._build_event_ticketing_proposal(target_text), indent=2)
+        if fingerprint.domain == "dating_social":
             return json.dumps(self._build_dating_app_proposal(), indent=2)
-
-        if any(
-            kw in target_lower
-            for kw in (
-                "video",
-                "youtube",
-                "transcod",
-                "audiovisual",
-                "live stream",
-                "livestream",
-                "hls",
-                "dash",
-                "streaming",
-            )
-        ):
+        if fingerprint.domain == "video_streaming":
             return json.dumps(self._build_video_streaming_proposal(), indent=2)
 
         return json.dumps(self._build_generic_proposal(), indent=2)
+
+    def _build_event_ticketing_proposal(self, target_text: str) -> dict[str, Any]:
+        """Domain-accurate real-time event booking & ticketing proposal (e.g. SeatFlow)."""
+        title_match = re.search(
+            r"(?:project\s*:\s*)?([A-Z][A-Za-z0-9_-]+)\s*[—–-]\s*([^\n]+)",
+            target_text,
+        )
+        title = (
+            f"{title_match.group(1)} — {title_match.group(2).strip()}"
+            if title_match
+            else "Event Booking & Ticketing Platform Architecture"
+        )
+        specs = [
+            ("client", "mobile-web-client", "Web & Mobile App", "client", 40, 400, "Customers browse events, select seats, pay, and show QR tickets; organizers and staff manage events and scan entries."),
+            ("cdn", "cloudflare-cdn", "CDN & Virtual Waiting Room", "edge", 280, 100, "Serves static assets, event imagery, and enforces admission control / virtual waiting room throttling during major on-sale spikes."),
+            ("gateway", "kong-api-gateway", "API Gateway · Rate Limited", "gateway", 280, 410, "Terminates TLS, validates JWT tokens, enforces per-user/IP rate limits, and routes API traffic to domain services."),
+            ("auth", "jwt-auth-service", "Authentication & RBAC Service", "security", 550, 40, "Handles registration, login, roles (customer, organizer, venue staff, admin), and short-lived access tokens."),
+            ("event_svc", "go-microservice", "Event Management Service", "application", 550, 150, "Owns event creation, schedules, pricing tiers, ticket categories, publication lifecycle, and admin moderation."),
+            ("venue_svc", "go-microservice", "Venue & Seat Inventory Service", "application", 550, 260, "Owns venues, sections, seating maps, seat statuses, and authoritative availability checks."),
+            ("search_svc", "go-microservice", "Event Search & Discovery Service", "application", 550, 370, "Serves low-latency search, filters (location, date, category, popularity), and recommendations from the derived index."),
+            ("booking_svc", "go-microservice", "Booking & Seat Hold Service", "application", 550, 480, "Creates temporary seat holds with TTL, prevents double booking via atomic DB transactions and unique constraints, and confirms bookings."),
+            ("payment_svc", "go-microservice", "Payment & Refund Service", "application", 550, 590, "Processes idempotent charges, webhooks, refunds, and reconciliation against the external payment provider."),
+            ("ticket_svc", "go-microservice", "Ticket & QR Verification Service", "application", 550, 700, "Issues unique signed QR tickets for confirmed bookings and performs atomic single-use entrance scan validation."),
+            ("organizer_svc", "go-microservice", "Organizer & Analytics Service", "application", 860, 200, "Aggregates real-time ticket sales, revenue, capacity utilization, and attendance dashboards for organizers."),
+            ("notification", "go-microservice", "Notification Service", "application", 860, 430, "Sends booking confirmations, cancellation/refund updates, and event alerts via email, SMS, and push with retries."),
+            ("websocket", "websocket-gateway", "WebSocket Gateway · Live Seats", "gateway", 860, 620, "Pushes real-time seat-map availability changes and sale countdown updates to active viewers."),
+            ("broker", "apache-kafka", "Kafka · Domain Event Stream", "async", 1140, 430, "Durable event broker carrying SeatHoldExpired, BookingConfirmed, PaymentCaptured, RefundIssued, and TicketScanned events."),
+            ("dlq", "apache-kafka", "Dead-Letter Topic", "async", 1140, 620, "Quarantines failed payment, ticket, or notification events after bounded retries for replay and alerting."),
+            ("main_db", "postgresql", "PostgreSQL · Authoritative Store", "data", 1420, 130, "System of record for users, events, venues, seats, seat holds, bookings, booking items, payments, tickets, and refunds. Unique constraints prevent double booking."),
+            ("redis", "redis-cache", "Redis · Hot Cache & Hold TTLs", "data", 1420, 280, "Derived and evictable hot event metadata, fast seat-hold countdown hints, waiting-room tokens, and rate-limit counters; never sole source of truth for bookings."),
+            ("search_index", "elasticsearch", "Search Index · Events", "data", 1420, 430, "Derived and rebuildable discovery index for full-text, geo, date, and category event queries (<300 ms target)."),
+            ("olap", "clickhouse-olap", "Analytics Warehouse · Sales", "data", 1420, 580, "Derived append-oriented warehouse for organizer revenue, conversion funnel, and attendance analytics."),
+            ("object_storage", "aws-s3", "Object Storage · Event & Ticket Assets", "storage", 1420, 725, "Stores event posters, venue floorplan assets, generated QR ticket PDFs, and organizer CSV exports."),
+            ("payment_provider", "go-microservice", "Payment Gateway Adapter (Stripe/PSP)", "infra", 860, 780, "External PSP integration handling card/UPI authorization, capture, signed webhooks, and refunds via idempotency keys."),
+            ("push", "firebase-fcm", "Email / SMS / Push Providers", "infra", 1140, 780, "External notification providers receiving retryable outbound delivery jobs."),
+            ("observability", "opentelemetry-collector", "Observability · Metrics / Logs / Traces", "observability", 550, 840, "Correlates booking latency, hold contention, queue lag, payment webhooks, and QR scan rates."),
+        ]
+        category_by_slug = {
+            "mobile-web-client": "client",
+            "cloudflare-cdn": "cdn",
+            "kong-api-gateway": "gateway",
+            "websocket-gateway": "gateway",
+            "jwt-auth-service": "auth",
+            "go-microservice": "compute",
+            "apache-kafka": "streaming",
+            "postgresql": "database",
+            "redis-cache": "cache",
+            "elasticsearch": "search",
+            "clickhouse-olap": "analytics",
+            "aws-s3": "storage",
+            "firebase-fcm": "notification",
+            "opentelemetry-collector": "observability",
+        }
+        nodes: list[dict[str, Any]] = []
+        for node_id, slug, label, layer, x, y, rationale in specs:
+            category = category_by_slug[slug]
+            replicas = (
+                3
+                if layer in ("data", "storage", "async")
+                else 2
+                if layer in ("application", "gateway", "compute", "security")
+                else 1
+            )
+            nodes.append(
+                {
+                    "id": node_id,
+                    "slug": slug,
+                    "category": category,
+                    "layer": layer,
+                    "label": label,
+                    "rationale": rationale,
+                    "position": {"x": x, "y": y},
+                    "replicas": replicas,
+                    "protocols": ["HTTPS"],
+                    "limits": {},
+                }
+            )
+        pairs = [
+            ("client", "cdn", "HTTPS", "Load static assets and waiting-room admission token"),
+            ("client", "gateway", "HTTPS", "Authenticated booking, search, and organizer API requests"),
+            ("gateway", "auth", "HTTPS", "Verify JWT, roles, and RBAC permissions"),
+            ("auth", "main_db", "SQL", "Read/write users, roles, and sessions"),
+            ("gateway", "event_svc", "HTTPS", "Create, update, publish, and moderate events"),
+            ("event_svc", "main_db", "SQL", "Persist authoritative event catalog and ticket categories"),
+            ("event_svc", "object_storage", "S3 API", "Store event posters and venue map assets"),
+            ("event_svc", "broker", "Kafka", "Publish EventPublished and EventUpdated"),
+            ("gateway", "venue_svc", "HTTPS", "Manage venue sections, seats, and live seat map"),
+            ("venue_svc", "main_db", "SQL", "Read/write venues, sections, and seats"),
+            ("venue_svc", "redis", "RESP", "Read-through cached seat layout and hot availability"),
+            ("gateway", "search_svc", "HTTPS", "Search events by location, date, category, and popularity"),
+            ("search_svc", "search_index", "HTTPS", "Query derived event discovery index"),
+            ("broker", "search_index", "Kafka", "Project EventPublished/Updated changes to search"),
+            ("gateway", "booking_svc", "HTTPS", "Request temporary seat hold and confirm booking"),
+            ("booking_svc", "redis", "RESP", "Fast hold-TTL hints and rate-limit guards"),
+            ("booking_svc", "main_db", "SQL", "Atomic seat hold & booking transaction with unique active-seat constraint"),
+            ("booking_svc", "payment_svc", "HTTPS", "Initiate idempotent payment intent for held seats"),
+            ("payment_svc", "main_db", "SQL", "Persist payments, refunds, and transactional outbox"),
+            ("payment_svc", "payment_provider", "HTTPS", "Authorize, capture, and refund via external PSP with idempotency key"),
+            ("payment_provider", "payment_svc", "HTTPS", "Signed asynchronous payment webhook callback"),
+            ("payment_svc", "broker", "Kafka", "Publish PaymentCaptured and RefundIssued"),
+            ("booking_svc", "broker", "Kafka", "Publish SeatHeld, SeatHoldExpired, and BookingConfirmed"),
+            ("broker", "ticket_svc", "Kafka", "Trigger QR ticket issuance on BookingConfirmed"),
+            ("gateway", "ticket_svc", "HTTPS", "Validate QR ticket at venue entrance"),
+            ("ticket_svc", "main_db", "SQL", "Persist tickets and atomic single-use check-in status"),
+            ("ticket_svc", "object_storage", "S3 API", "Store generated QR ticket PDF/image assets"),
+            ("ticket_svc", "broker", "Kafka", "Publish TicketScanned and TicketCancelled"),
+            ("broker", "websocket", "Kafka", "Broadcast seat-map availability changes"),
+            ("websocket", "client", "WebSocket", "Push live seat availability updates to viewers"),
+            ("broker", "notification", "Kafka", "Consume booking, cancellation, refund, and event alerts"),
+            ("notification", "push", "HTTPS", "Deliver retryable email, SMS, and push notifications"),
+            ("broker", "organizer_svc", "Kafka", "Consume sales and attendance events"),
+            ("organizer_svc", "olap", "SQL", "Write derived revenue and attendance aggregates"),
+            ("gateway", "organizer_svc", "HTTPS", "Serve organizer sales and attendance dashboard"),
+            ("broker", "dlq", "Kafka", "Route exhausted poison events for replay"),
+            ("cdn", "object_storage", "HTTPS", "Fetch public event images on cache miss"),
+            ("gateway", "observability", "OTLP", "Emit request latency, throughput, and error traces"),
+            ("booking_svc", "observability", "OTLP", "Monitor hold contention and booking success rate"),
+            ("broker", "observability", "OTLP", "Expose consumer lag and dead-letter depth"),
+        ]
+        return {
+            "title": title,
+            "summary": (
+                "An event booking and ticketing platform separating high-traffic event discovery and "
+                "virtual waiting-room admission from strongly consistent seat reservation, idempotent "
+                "payment processing, digital QR ticket issuance, and atomic entrance verification. "
+                "PostgreSQL is the authoritative transactional store enforcing zero double booking; "
+                "Redis handles hot caches, hold TTLs, and rate limiting; Kafka fans out booking, "
+                "payment, ticket, notification, and analytics events asynchronously."
+            ),
+            "nodes": nodes,
+            "edges": [
+                {
+                    "source_id": src,
+                    "target_id": dst,
+                    "protocol": protocol,
+                    "label": label,
+                }
+                for src, dst, protocol, label in pairs
+            ],
+            "requirements": {
+                "expected_users": 500000,
+                "expected_qps": 10000,
+                "availability_target": 99.95,
+                "data_durability_required": True,
+                "regions": 2,
+            },
+            "domain_entities": [
+                {"id": "user", "name": "User", "description": "Registered customer, organizer, venue staff, or admin account.", "attributes": ["id", "email", "role", "password_hash", "created_at"], "relationships": ["User places Booking", "Organizer creates Event"]},
+                {"id": "organizer", "name": "Organizer", "description": "Event organizer profile managing events, pricing tiers, and payouts.", "attributes": ["id", "account_id", "organization_name", "payout_account_ref", "verified"], "relationships": ["Organizer belongs to User", "Organizer publishes Event"]},
+                {"id": "event", "name": "Event", "description": "Bookable concert, sports event, conference, or show.", "attributes": ["id", "organizer_id", "venue_id", "title", "category", "starts_at", "status"], "relationships": ["Event belongs to Organizer and Venue", "Event has many Booking"]},
+                {"id": "venue", "name": "Venue", "description": "Physical venue containing sections and seat layouts.", "attributes": ["id", "name", "city", "capacity", "seating_map_key"], "relationships": ["Venue contains VenueSection and Seat"]},
+                {"id": "venue-section", "name": "VenueSection", "description": "Named seating section within a venue with price tier and base price.", "attributes": ["id", "venue_id", "name", "price_tier", "base_price"], "relationships": ["VenueSection belongs to Venue", "VenueSection groups Seat"]},
+                {"id": "seat", "name": "Seat", "description": "Individual reservable seat with section, row, and price tier.", "attributes": ["id", "venue_id", "section_id", "row_label", "seat_number", "status"], "relationships": ["Seat belongs to VenueSection", "Seat reserved by SeatHold"]},
+                {"id": "seat-hold", "name": "SeatHold", "description": "Temporary TTL-bounded reservation preventing concurrent double booking.", "attributes": ["id", "event_id", "seat_id", "user_id", "expires_at", "status"], "relationships": ["Unique active hold per (event_id, seat_id)"]},
+                {"id": "booking", "name": "Booking", "description": "Customer order following state machine PENDING -> SEAT_HELD -> PAYMENT_PENDING -> CONFIRMED -> TICKET_ISSUED (or FAILED/EXPIRED/REFUNDED).", "attributes": ["id", "user_id", "event_id", "status", "total_amount", "idempotency_key", "created_at"], "relationships": ["Booking has many BookingItem", "Booking has Payment"]},
+                {"id": "booking-item", "name": "BookingItem", "description": "Line item associating a single seat with a booking.", "attributes": ["id", "booking_id", "seat_id", "unit_price"], "relationships": ["Unique confirmed (event_id, seat_id) prevents double booking"]},
+                {"id": "payment", "name": "Payment", "description": "Idempotent payment transaction and external PSP reference.", "attributes": ["id", "booking_id", "provider_ref", "amount", "currency", "status", "idempotency_key"], "relationships": ["Payment belongs to Booking", "Payment may have Refund"]},
+                {"id": "ticket", "name": "Ticket", "description": "Issued digital ticket with unique hashed QR token for single-use entry.", "attributes": ["id", "booking_id", "seat_id", "qr_token_hash", "status", "scanned_at"], "relationships": ["Ticket issued per confirmed BookingItem", "Ticket records TicketScan"]},
+                {"id": "ticket-scan", "name": "TicketScan", "description": "Immutable entrance check-in audit record preventing duplicate entry.", "attributes": ["id", "ticket_id", "event_id", "staff_account_id", "gate_id", "result", "scanned_at"], "relationships": ["TicketScan belongs to Ticket"]},
+                {"id": "refund", "name": "Refund", "description": "Cancellation or late-payment recovery refund linked to payment and booking.", "attributes": ["id", "payment_id", "booking_id", "amount", "reason", "status"], "relationships": ["Refund references Payment and Booking"]},
+            ],
+            "assumptions": [
+                "Double-booking prevention is guaranteed by PostgreSQL ACID transactions and partial unique indexes on active (event_id, seat_id) holds/bookings — never by Redis locks alone.",
+                "Popular event on-sale spikes are absorbed by a CDN-edge virtual waiting room, token-bucket rate limiting, admission control, and horizontal autoscaling.",
+                "Payments use client and provider idempotency keys, signed webhooks, a transactional outbox, and scheduled reconciliation to recover from failed confirmations.",
+                "Ticket QR verification executes an atomic single-use status transition (issued -> scanned) with offline-cached signed tokens at venue scanners as fallback.",
+                "PostgreSQL runs with Multi-AZ synchronous standby and automated failover; Redis, Elasticsearch, and ClickHouse are derived stores rebuildable from authoritative events.",
+                "Asynchronous event topics enforce bounded retries and dead-letter queues (DLQ) so notification or analytics downtime never blocks bookings.",
+                "Booking lifecycle state machine: PENDING -> SEAT_HELD -> PAYMENT_PENDING -> CONFIRMED -> TICKET_ISSUED; failures or expiry transition to FAILED/EXPIRED and release the hold. Late payment capture after hold expiry triggers automatic refund/reconciliation; duplicate webhooks are idempotent no-ops.",
+                "Workload sizing rationale (hypothetical 500K DAU, 250K peak concurrent users, 10K bookings/min ≈ 167 booking writes/sec peak): read-heavy event search warrants Redis + Elasticsearch; transactional booking writes stay comfortably on Multi-AZ PostgreSQL with connection pooling.",
+                "Launch alternative: for under ~20K concurrent users, start as a Modular Monolith (single deployable with bounded domain modules, PostgreSQL, Redis, and background worker queue) and extract Kafka/ClickHouse/microservices only when measured contention warrants it.",
+                "Cloud-provider-independent design: AWS (ECS/RDS/ElastiCache/MSK/S3/CloudFront), Azure (AKS/PostgreSQL Flexible/Redis/Event Hubs/Blob/Front Door), and GCP (GKE/Cloud SQL/Memorystore/Pub/Sub/GCS/Cloud CDN) map 1:1.",
+            ],
+            "evidence_links": [],
+            "alternatives_considered": [
+                {"component_slug": "go-microservice", "considered_against": "Modular Monolith (early launch)", "rationale": "At lower initial traffic (<20K PCU), a modular monolith with bounded schemas cuts operational overhead; independently scaled services become justified for 250K PCU on-sale bursts."},
+                {"component_slug": "postgresql", "considered_against": "mongodb", "rationale": "Strong ACID transactions and unique constraints on (event_id, seat_id) are essential to guarantee zero double booking; MongoDB adds complexity for multi-row seat holds."},
+                {"component_slug": "redis-cache", "considered_against": "Redis-only distributed locking (Redlock)", "rationale": "Using Redis for hot reads/TTL hints while enforcing final reservation ownership in PostgreSQL eliminates split-brain double-booking risks."},
+                {"component_slug": "apache-kafka", "considered_against": "rabbitmq", "rationale": "Kafka provides replayable streams for fan-out to ticketing, notifications, WebSockets, and analytics; RabbitMQ is simpler for smaller task-queue workloads."},
+                {"component_slug": "elasticsearch", "considered_against": "PostgreSQL full-text search", "rationale": "Dedicated search index keeps geo/date/category discovery under 300 ms during peak booking write load."},
+            ],
+        }
 
     def _build_video_streaming_proposal(self) -> dict[str, Any]:
         """Detailed, workflow-grounded video platform proposal for offline mode."""

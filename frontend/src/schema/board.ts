@@ -6,6 +6,7 @@ import { apiCards, CHIP_H, CHIP_W, chip, contextSvg, eventCard, EVENT_W, fit, IN
 import { COST_W, costCards } from '../cost/costCards.ts'
 import type { CostReport, Currency } from '../cost/model.ts'
 import { LLD_DEFS } from '../lld/lldSvg.ts'
+import { WORKFLOW_DEFS } from '../workflow/workflowSvg.ts'
 import type { SchemaModel } from './schemaModel.ts'
 import { SHEET_WHY, whyConnection, type SheetId } from './why.ts'
 
@@ -268,8 +269,8 @@ export function frameSvg(f: BoardFrame): string {
     + frameLines(f).map((l, i) => t(24, 58 + i * 16, l, 12.5, `fill="${MUTED}"`)).join('')
 }
 
-/** LLD above (optional), architecture in the middle, every schema box below: one picture of the whole board. */
-export function boardSvg(architecture: string, board: Board, moved: Record<string, Spot>, lldBoard?: Board | null): string {
+/** Workflow (optional), LLD above (optional), architecture in the middle, every schema box below: one picture of the whole board. */
+export function boardSvg(architecture: string, board: Board, moved: Record<string, Spot>, lldBoard?: Board | null, workflowBoard?: Board | null): string {
   const [, aw, ah] = /width="([\d.]+)" height="([\d.]+)"/.exec(architecture)!.map(Number)
   const at = (b: { x: number; y: number }, svg: string) => `<g transform="translate(${r(b.x)} ${r(b.y)})">${svg}</g>`
   const renderSection = (src: Board) => {
@@ -283,11 +284,13 @@ export function boardSvg(architecture: string, board: Board, moved: Record<strin
     const content = `${p.frames.map(f => at(f, frameSvg(f))).join('')}${p.boxes.map(b => at(b, b.svg)).join('')}${linksSvg(p.links)}`
     return { left, top, width: right - left, height: bottom - top, content }
   }
+  const wfSec = workflowBoard?.frames.length ? renderSection(workflowBoard) : null
   const topSec = lldBoard?.frames.length ? renderSection(lldBoard) : null
   const botSec = board.frames.length ? renderSection(board) : null
-  const archY = topSec ? 40 + topSec.height + 80 : 40
+  const lldY = wfSec ? 40 + wfSec.height + 80 : 40
+  const archY = topSec ? lldY + topSec.height + 80 : lldY
   const botY = archY + ah + 80
-  const width = Math.ceil(Math.max(aw, topSec?.width ?? 0, botSec?.width ?? 0) + 80)
+  const width = Math.ceil(Math.max(aw, wfSec?.width ?? 0, topSec?.width ?? 0, botSec?.width ?? 0) + 80)
   const height = Math.ceil((botSec ? botY + botSec.height : archY + ah) + 40)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter, Roboto, Helvetica, Arial, sans-serif">${BOARD_DEFS}${topSec ? LLD_DEFS : ''}<rect width="100%" height="100%" fill="#fff"/>${topSec ? `<g transform="translate(${r(40 - topSec.left)} ${r(40 - topSec.top)})">${topSec.content}</g>` : ''}<g transform="translate(40 ${r(archY)})">${architecture}</g>${botSec ? `<g transform="translate(${r(40 - botSec.left)} ${r(botY - botSec.top)})">${botSec.content}</g>` : ''}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter, Roboto, Helvetica, Arial, sans-serif">${BOARD_DEFS}${topSec ? LLD_DEFS : ''}${wfSec ? WORKFLOW_DEFS : ''}<rect width="100%" height="100%" fill="#fff"/>${wfSec ? `<g transform="translate(${r(40 - wfSec.left)} ${r(40 - wfSec.top)})">${wfSec.content}</g>` : ''}${topSec ? `<g transform="translate(${r(40 - topSec.left)} ${r(lldY - topSec.top)})">${topSec.content}</g>` : ''}<g transform="translate(40 ${r(archY)})">${architecture}</g>${botSec ? `<g transform="translate(${r(40 - botSec.left)} ${r(botY - botSec.top)})">${botSec.content}</g>` : ''}</svg>`
 }

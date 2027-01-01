@@ -32,7 +32,7 @@ def validate(design: DesignDocument) -> list[ValidationIssue]:
     nodes = design.nodes
     video_design = any(
         re.search(
-            r"transcod|streaming|hls|dash|youtube",
+            r"\b(?:transcod\w*|video\s+streaming|hls|mpeg[- ]?dash|youtube)\b",
             f"{n.id} {n.slug} {n.label or ''}",
             re.IGNORECASE,
         )

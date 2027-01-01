@@ -45,6 +45,10 @@ from app.services.intelligence.adr_service import ADRService
 from app.services.knowledge.service import KnowledgeService
 from app.services.planner.platform_service import apply_choices
 from app.services.planner.providers.base import BaseLLMAdapter
+from app.services.validator.domain_guard import (
+    evaluate_domain_consistency,
+    extract_domain_fingerprint,
+)
 from app.services.validator.validator_service import ValidatorService
 
 logger = logging.getLogger(__name__)
@@ -72,6 +76,8 @@ class PlannerState(TypedDict, total=False):
     retry_count: int
     max_retries: int
     error_message: str | None
+    domain_fingerprint: dict[str, Any] | None
+    domain_gate_passed: bool
     guardrail_blocked: bool
     guardrail_decision: dict[str, Any] | None
     guardrail_decisions: list[dict[str, Any]]
@@ -109,6 +115,7 @@ class ArchitecturePlannerGraph:
         workflow.add_node("ground_catalog", self._ground_catalog_node)
         workflow.add_node("generate_proposal", self._generate_proposal_node)
         workflow.add_node("parse_and_validate", self._parse_and_validate_node)
+        workflow.add_node("domain_validation_gate", self._domain_validation_gate_node)
         workflow.add_node("reflect_and_retry", self._reflect_and_retry_node)
         workflow.add_node("run_deterministic_validator", self._run_validator_node)
         workflow.add_node("compile_canonical_ir", self._compile_canonical_ir_node)
@@ -137,6 +144,16 @@ class ArchitecturePlannerGraph:
         workflow.add_conditional_edges(
             "parse_and_validate",
             self._check_schema_decision,
+            {
+                "valid": "domain_validation_gate",
+                "retry": "reflect_and_retry",
+                "failed": END,
+            },
+        )
+        # Mandatory Domain Validation Gate before Canonical IR Compilation
+        workflow.add_conditional_edges(
+            "domain_validation_gate",
+            self._check_domain_decision,
             {
                 "valid": "compile_canonical_ir",
                 "retry": "reflect_and_retry",
@@ -313,6 +330,18 @@ class ArchitecturePlannerGraph:
             "Functional requirements: "
             + json.dumps(state.get("functional_requirements", [])),
         ]
+        fp = extract_domain_fingerprint(
+            app_desc,
+            functional_requirements=state.get("functional_requirements", []),
+            planning_context=planning_context or "",
+        )
+        if fp.domain != "generic":
+            user_req_lines.append(
+                f"Detected Domain Fingerprint: {fp.domain}. "
+                f"Required domain entities: {', '.join(fp.required_entities)}. "
+                f"Required workflows: {', '.join(fp.required_workflows)}. "
+                "Do NOT include components, entities, or terminology from unrelated domains."
+            )
         if planning_context:
             user_req_lines.extend(["", planning_context])
 
@@ -449,6 +478,75 @@ class ArchitecturePlannerGraph:
                 "retry_count": retry_count + 1,
                 "guardrail_decisions": decisions,
             }
+
+    async def _domain_validation_gate_node(self, state: PlannerState) -> dict[str, Any]:
+        """Reject cross-domain contamination before compiling the Canonical IR."""
+        prop_data = state.get("proposal")
+        if not prop_data:
+            return {"domain_gate_passed": False}
+
+        proposal = ArchitectureProposal.model_validate(prop_data)
+        fp = extract_domain_fingerprint(
+            state.get("app_description", ""),
+            functional_requirements=state.get("functional_requirements", []),
+            planning_context=state.get("planning_context", ""),
+        )
+        from app.schemas.validator import DesignDocument
+
+        doc = DesignDocument(
+            nodes=proposal.nodes,
+            edges=proposal.edges,
+            requirements=proposal.requirements,
+        )
+        entity_names = [e.name for e in (proposal.domain_entities or [])]
+        check = evaluate_domain_consistency(
+            doc,
+            fp,
+            title=proposal.title,
+            summary=proposal.summary,
+            domain_entity_names=entity_names,
+            require_entities=bool(entity_names),
+        )
+        fp_dict = {
+            "domain": fp.domain,
+            "required_entities": list(fp.required_entities),
+            "required_workflows": list(fp.required_workflows),
+            "passed": check.passed,
+            "forbidden_hits": list(check.forbidden_hits),
+            "missing_concepts": list(check.missing_concepts),
+            "missing_entities": list(check.missing_entities),
+        }
+        if check.passed:
+            return {
+                "domain_fingerprint": fp_dict,
+                "domain_gate_passed": True,
+                "error_message": None,
+            }
+
+        retry_count = state.get("retry_count", 0)
+        logger.warning(
+            "Domain validation gate rejected attempt %d: %s",
+            retry_count + 1,
+            check.summary_message,
+        )
+        return {
+            "proposal": None,
+            "domain_fingerprint": fp_dict,
+            "domain_gate_passed": False,
+            "error_message": check.summary_message,
+            "retry_count": retry_count + 1,
+        }
+
+    def _check_domain_decision(self, state: PlannerState) -> str:
+        """Route to IR compiler when domain check passes, retry otherwise."""
+        if state.get("domain_gate_passed") and state.get("proposal") is not None:
+            return "valid"
+        effective_max = max(
+            0, min(state.get("max_retries", 2), self.guardrails.policy.max_retries)
+        )
+        if state.get("retry_count", 0) <= effective_max:
+            return "retry"
+        return "failed"
 
     def _check_schema_decision(self, state: PlannerState) -> str:
         """Route to compiler, bounded retry loop, or failure."""

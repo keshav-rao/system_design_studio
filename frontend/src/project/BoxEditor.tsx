@@ -3,14 +3,22 @@ import { Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { nodeName, shapeOf, type DiagramNode } from '../diagram/model.ts'
 import type { LldStereotype } from '../lld/lldModel.ts'
+import type { WorkflowEdgeStyle, WorkflowFlow, WorkflowNodeKind } from '../workflow/workflowModel.ts'
 import { isType, METHODS, type Content } from '../schema/edits.ts'
 
 const LLD_STEREOTYPES: LldStereotype[] = ['service', 'controller', 'interface', 'strategy', 'repository', 'entity', 'enum']
 const LLD_VIS: ('+' | '-' | '#')[] = ['-', '+', '#']
+const WF_NODE_KINDS: { value: WorkflowNodeKind; label: string }[] = [
+  { value: 'screen', label: 'Screen / Page (dark box)' },
+  { value: 'decision', label: 'Decision (diamond)' },
+  { value: 'action', label: 'Action / Step (gray box)' },
+  { value: 'system', label: 'System / Async (dashed box)' },
+  { value: 'terminal', label: 'End Screen (black pill)' },
+]
 
 export type ConnectionRow = { id: string; number: number; title: string; carries: string; why: string }
 type Props = {
-  title: string; content: Content | null; rows?: ConnectionRow[]; nodes: DiagramNode[]; tables: string[]
+  id?: string; title: string; content: Content | null; rows?: ConnectionRow[]; nodes: DiagramNode[]; tables: string[]; workflows?: WorkflowFlow[]
   edited: boolean; focus: string; costBox?: boolean
   onChange: (c: Content) => void; onDelete: () => void; onReset?: () => void; onClose: () => void
   onConnection: (id: string, change: { carries?: string; why?: string }) => void; onDeleteConnection: (id: string) => void
@@ -43,7 +51,7 @@ const replace = <T,>(list: T[], i: number, change: Partial<T>) => list.map((x, k
 const without = <T,>(list: T[], i: number) => list.filter((_, k) => k !== i)
 const fresh = (names: string[], base: string) => { let n = base; for (let i = 2; names.includes(n); i++) n = `${base}_${i}`; return n }
 
-export function BoxEditor({ title, content: c, rows, nodes, tables, edited, focus, costBox, onChange, onDelete, onReset, onClose, onConnection, onDeleteConnection }: Props) {
+export function BoxEditor({ id, title, content: c, rows, nodes, tables, workflows = [], edited, focus, costBox, onChange, onDelete, onReset, onClose, onConnection, onDeleteConnection }: Props) {
   const root = useRef<HTMLElement>(null)
   // Double-clicking text on the board opens the field that holds it.
   useEffect(() => {
@@ -133,6 +141,57 @@ export function BoxEditor({ title, content: c, rows, nodes, tables, edited, focu
           <Add onClick={() => onChange({ ...c, methods: [...c.methods, { visibility: '+', signature: 'handle(cmd: Command)', returnType: 'Result' }] })}>Add method</Add>
         </>}
       </>}
+      {c?.kind === 'workflow' && (() => {
+        const flow = workflows.find(f => f.id === c.flowId) ?? workflows[0]
+        const targets = flow ? flow.nodes.filter(n => n.id !== id) : []
+        const allTargets = flow ? flow.nodes.filter(n => n.id !== id) : []
+        return <>
+          {workflows.length > 1 && (
+            <label className="box-field">
+              <span>Workflow</span>
+              <select value={flow?.id ?? c.flowId} onChange={e => onChange({ ...c, flowId: e.target.value, branches: [] })}>
+                {workflows.map(f => <option key={f.id} value={f.id}>{f.title}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="box-field">
+            <span>Step shape</span>
+            <select value={c.nodeKind} onChange={e => onChange({ ...c, nodeKind: e.target.value as WorkflowNodeKind })}>
+              {WF_NODE_KINDS.map(k => <option key={k.value} value={k.value}>{k.label}</option>)}
+            </select>
+          </label>
+          <label className="box-field"><span>Label</span><Text area label="Step label" value={c.label} invalid={required('The label')} onCommit={v => onChange({ ...c, label: v.trim() })} /></label>
+          <label className="box-field"><span>Details / Subtitle</span><Text area label="Details or form fields" value={c.subtitle} onCommit={v => onChange({ ...c, subtitle: v.trim() })} /></label>
+          <label className="box-field"><span>Notes</span><Text area label="Behavior & edge-case notes" value={c.notes} onCommit={v => onChange({ ...c, notes: v })} /></label>
+          <h4>Outgoing branches ({c.branches.length})</h4>
+          {c.branches.map((b, i) => (
+            <div className="box-row" key={b.id || i}>
+              <div className="box-line">
+                <select aria-label="Target step" value={b.to} onChange={e => onChange({ ...c, branches: replace(c.branches, i, { to: e.target.value }) })}>
+                  {allTargets.map(t => <option key={t.id} value={t.id}>{t.label.replace(/\n/g, ' ')}</option>)}
+                </select>
+                <Remove what="branch" onClick={() => onChange({ ...c, branches: without(c.branches, i) })} />
+              </div>
+              <div className="box-line">
+                <Text label="Branch label (e.g. Yes, No)" value={b.label} onCommit={v => onChange({ ...c, branches: replace(c.branches, i, { label: v.trim() }) })} />
+                <select aria-label="Arrow style" className="box-method" value={b.style} onChange={e => onChange({ ...c, branches: replace(c.branches, i, { style: e.target.value as WorkflowEdgeStyle }) })}>
+                  <option value="solid">Solid</option>
+                  <option value="dashed">Dashed</option>
+                </select>
+              </div>
+            </div>
+          ))}
+          {targets.length > 0 && (
+            <Add onClick={() => onChange({
+              ...c,
+              branches: [
+                ...c.branches,
+                { id: `wfe:${flow?.id ?? c.flowId}:${Date.now()}-${c.branches.length}`, to: targets[0].id, label: c.nodeKind === 'decision' ? 'Yes' : '', style: 'solid' },
+              ],
+            })}>Add branch</Add>
+          )}
+        </>
+      })()}
       {c?.kind === 'note' && <><label className="box-field"><span>Title</span><Text label="Title" value={c.title} invalid={required('The title')} onCommit={v => onChange({ ...c, title: v.trim() })} /></label><label className="box-field"><span>Text</span><Text area label="Text" value={c.text} onCommit={v => onChange({ ...c, text: v })} /></label></>}
       {c?.kind === 'frame' && <><label className="box-field"><span>Title</span><Text label="Title" value={c.title} invalid={required('The title')} onCommit={v => onChange({ ...c, title: v.trim() })} /></label><label className="box-field"><span>Why it’s here</span><Text area label="Why it is here" value={c.why} onCommit={v => onChange({ ...c, why: v.trim() })} /></label></>}
       {rows?.map(r => <div className="box-row" key={r.id}><div className="box-line"><span className="box-name"><b>{r.number}.</b> {r.title}</span><Remove what={`connection ${r.number} and its arrow`} onClick={() => onDeleteConnection(r.id)} /></div>

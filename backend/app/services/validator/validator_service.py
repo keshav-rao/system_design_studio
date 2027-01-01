@@ -23,6 +23,7 @@ from app.services.validator.rules import (
     async_processing,
     cache_before_db,
     data_store_required,
+    domain_consistency,
     gateway_required,
     multi_region,
     no_dangling_nodes,
@@ -58,6 +59,7 @@ _RULE_MODULES: list[ModuleType] = [
     no_dual_writes,
     read_write_split,
     video_streaming_flow,
+    domain_consistency,
 ]
 
 

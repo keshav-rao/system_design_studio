@@ -29,6 +29,10 @@ const ROLES: Record<string, Role> = {
   packaging: { match: /packag/ }, play: { match: /playback session/ }, entitlement: { match: /entitle/ },
   watch: { match: /watch service/ }, ingestion: { match: /ingestion/ }, analytics: { match: /analytics/, kind: 'vm' },
   recommend: { match: /recommend/ }, swipe: { match: /swipe/ }, matching: { match: /matching/ }, notification: { match: /notif/ },
+  booking: { match: /booking|reservation|seat hold/ },
+  payment: { match: /payment service|payment & refund/ },
+  ticket: { match: /ticket.*verif|ticket service|\bqr\b/ },
+  venue: { match: /venue|seat inventory/ },
   chat: { match: /chat service/ }, discovery: { match: /discovery service/ }, messages: { match: /message store/ }, geo: { match: /geo/ },
 }
 const SCRIPTS: { id: string; title: string; note: string; needs: string[]; steps: string }[] = [
@@ -46,6 +50,16 @@ const SCRIPTS: { id: string; title: string; note: string; needs: string[]; steps
     id: 'insight', title: 'Viewing analytics and recommendations', needs: ['ingestion', 'broker'],
     steps: 'gateway>ingestion ingestion>broker broker>analytics analytics>warehouse broker>recommend recommend>cache',
     note: 'Analytics and recommendations run behind the broker, so they cannot slow down playback.',
+  },
+  {
+    id: 'ticket-booking', title: 'Seat hold, payment & booking confirmation', needs: ['booking', 'payment', 'ticket'],
+    steps: 'client>gateway gateway>booking booking>cache booking>db booking>payment payment>db payment>broker broker>ticket ticket>db broker>notification notification>push',
+    note: 'PostgreSQL enforces uniqueness on active (event_id, seat_id) holds/bookings; payments use idempotency keys and a transactional outbox.',
+  },
+  {
+    id: 'ticket-verify', title: 'Entrance QR ticket verification', needs: ['ticket', 'db'],
+    steps: 'client>gateway gateway>ticket ticket>db ticket>broker broker>notification',
+    note: 'Atomic single-use status transition (issued → scanned) prevents duplicate entry across concurrent scanners.',
   },
   {
     id: 'match', title: 'Mutual like and match', needs: ['swipe', 'matching'],
