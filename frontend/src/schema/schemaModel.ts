@@ -131,6 +131,11 @@ export function buildSchema(
 
   // ---- relations ----
   const tableOf = new Map(model.tables.map(t => [t.name, t]))
+  for (const t of model.tables) {
+    // Drop optional cross-domain FK columns (e.g., booking_id in food delivery, order_id in ticketing)
+    // whose target table does not exist in this design.
+    t.columns = t.columns.filter(c => !c.ref || !c.nullable || tableOf.has(c.ref))
+  }
   for (const t of model.tables) for (const c of t.columns) {
     const target = c.ref ? tableOf.get(c.ref) : undefined
     if (!target) { delete c.ref; continue }

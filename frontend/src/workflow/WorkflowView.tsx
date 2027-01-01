@@ -64,7 +64,7 @@ export function WorkflowView({
   const [pickedNodeId, setPickedNodeId] = useState<string | null>(null)
   const [kindFilter, setKindFilter] = useState<'all' | WorkflowNodeKind>('all')
 
-  const flow = model.flows.find(f => f.id === pickedFlowId) ?? model.flows[0]
+  const flow = model.flows.find(f => f.id === pickedFlowId) ?? (model.flows.length > 1 ? model.flows[1] : model.flows[0])
   const { svg, error } = useDrawing(
     () => (flow ? renderWorkflowDiagram(flow, { title, version }) : Promise.resolve('')),
     [flow, title, version],

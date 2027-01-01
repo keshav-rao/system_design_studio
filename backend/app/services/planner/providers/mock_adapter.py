@@ -54,6 +54,8 @@ class MockLLMAdapter(BaseLLMAdapter):
 
         target_text = self._extract_target_description(prompt)
         fingerprint = extract_domain_fingerprint(target_text)
+        if fingerprint.domain == "food_delivery":
+            return json.dumps(self._build_food_delivery_proposal(target_text), indent=2)
         if fingerprint.domain == "event_ticketing":
             return json.dumps(self._build_event_ticketing_proposal(target_text), indent=2)
         if fingerprint.domain == "dating_social":
@@ -63,16 +65,184 @@ class MockLLMAdapter(BaseLLMAdapter):
 
         return json.dumps(self._build_generic_proposal(), indent=2)
 
-    def _build_event_ticketing_proposal(self, target_text: str) -> dict[str, Any]:
-        """Domain-accurate real-time event booking & ticketing proposal (e.g. SeatFlow)."""
-        title_match = re.search(
-            r"(?:project\s*:\s*)?([A-Z][A-Za-z0-9_-]+)\s*[—–-]\s*([^\n]+)",
+    @staticmethod
+    def _extract_title(target_text: str, default: str) -> str:
+        """Extract only explicit 'Project: Name — Subtitle' headings."""
+        match = re.search(
+            r"(?im)^\s*(?:#+\s*)?project\s*:\s*([A-Z][A-Za-z0-9]+)\s*[—–]\s*([^\n]{3,80})$",
             target_text,
         )
-        title = (
-            f"{title_match.group(1)} — {title_match.group(2).strip()}"
-            if title_match
-            else "Event Booking & Ticketing Platform Architecture"
+        if match:
+            return f"{match.group(1)} — {match.group(2).strip()}"
+        return default
+
+    def _build_food_delivery_proposal(self, target_text: str) -> dict[str, Any]:
+        """Domain-accurate multi-vendor food delivery marketplace proposal (e.g. FoodFleet)."""
+        title = self._extract_title(
+            target_text,
+            "FoodFleet — Food Delivery Marketplace Architecture",
+        )
+        specs = [
+            ("client", "mobile-web-client", "Customer / Restaurant / Delivery Apps", "client", 40, 410, "Customers browse and order; restaurants accept and prep; delivery partners navigate and complete drops."),
+            ("cdn", "cloudflare-cdn", "CDN · Static & Menu Media", "edge", 280, 100, "Caches restaurant imagery, static bundles, and public assets near users."),
+            ("gateway", "kong-api-gateway", "API Gateway · Rate Limited", "gateway", 280, 420, "Terminates TLS, validates JWT tokens, enforces rate limits, and routes traffic to domain services."),
+            ("auth", "jwt-auth-service", "Authentication & RBAC Service", "security", 550, 40, "Handles registration, login, and role-based access (customer, restaurant, delivery partner, admin)."),
+            ("user_svc", "go-microservice", "User Service", "application", 550, 150, "Owns customer profiles, saved addresses, and account preferences."),
+            ("restaurant_svc", "go-microservice", "Restaurant Service", "application", 550, 260, "Owns restaurant onboarding, operating hours, kitchen capacity, and earnings."),
+            ("menu_svc", "go-microservice", "Menu Service", "application", 550, 370, "Owns menu categories, food items, pricing, add-ons, and live item availability."),
+            ("search_svc", "go-microservice", "Search & Discovery Service", "application", 550, 480, "Serves geo-filtered restaurant and dish search under 500 ms p95."),
+            ("cart_svc", "go-microservice", "Cart Service", "application", 550, 590, "Manages active customer carts, coupon validation, and fee previews."),
+            ("order_svc", "go-microservice", "Order Service", "application", 550, 700, "Creates idempotent orders, coordinates restaurant acceptance, and tracks preparation lifecycle."),
+            ("payment_svc", "go-microservice", "Payment & Refund Service", "application", 860, 150, "Processes idempotent charges, webhooks, refunds, and restaurant/driver payouts."),
+            ("dispatch_svc", "go-microservice", "Delivery Assignment Service", "application", 860, 280, "Atomically matches nearby online delivery partners so two partners cannot claim the same order."),
+            ("tracking_svc", "go-microservice", "Location Tracking Service", "application", 860, 410, "Ingests live partner GPS pings and computes ETAs for active deliveries."),
+            ("review_svc", "go-microservice", "Review & Rating Service", "application", 860, 540, "Stores ratings and feedback for restaurants and delivery partners."),
+            ("admin_svc", "go-microservice", "Admin & Disputes Service", "application", 860, 670, "Supports dispute resolution, fraud monitoring, restaurant moderation, and operations."),
+            ("notification", "go-microservice", "Notification Service", "application", 1140, 260, "Sends order confirmation, prep status, dispatch, and refund alerts via push/SMS/email."),
+            ("broker", "apache-kafka", "Kafka · Order & Delivery Events", "async", 1140, 430, "Durable topics carry OrderPlaced, OrderAccepted, DeliveryAssigned, LocationUpdated, and OrderDelivered events."),
+            ("websocket", "websocket-gateway", "WebSocket Gateway · Live Tracking", "gateway", 1140, 600, "Pushes real-time order status and driver GPS updates to customer apps."),
+            ("dlq", "apache-kafka", "Dead-Letter Topic", "async", 1140, 740, "Quarantines failed payment, dispatch, or notification events after bounded retries."),
+            ("main_db", "postgresql", "PostgreSQL · Authoritative Store", "data", 1420, 120, "System of record for users, restaurants, menus, orders, order items, payments, deliveries, reviews, and disputes."),
+            ("redis", "redis-cache", "Redis · Cache, Cart & Geo State", "data", 1420, 280, "Derived hot menu cache, working carts, active delivery partner geo positions (Redis Geo), and rate limits."),
+            ("search_index", "elasticsearch", "Geo & Menu Search Index", "data", 1420, 430, "Derived discovery index supporting nearby restaurant, cuisine, and dish queries."),
+            ("olap", "clickhouse-olap", "Analytics Warehouse · Orders", "data", 1420, 580, "Derived warehouse for restaurant earnings, SLA latency, and delivery performance analytics."),
+            ("object_storage", "aws-s3", "Object Storage · Menu & POD Media", "storage", 1420, 730, "Stores restaurant/menu photos and proof-of-delivery images."),
+            ("push", "firebase-fcm", "Push / SMS / Email Providers", "infra", 1140, 860, "External notification providers receiving retryable outbound jobs."),
+            ("observability", "opentelemetry-collector", "Observability · Metrics / Logs / Traces", "observability", 860, 840, "Tracks order latency, dispatch contention, webhook errors, GPS ingestion lag, and SLA compliance."),
+        ]
+        category_by_slug = {
+            "mobile-web-client": "client",
+            "cloudflare-cdn": "cdn",
+            "kong-api-gateway": "gateway",
+            "websocket-gateway": "gateway",
+            "jwt-auth-service": "auth",
+            "go-microservice": "compute",
+            "apache-kafka": "streaming",
+            "postgresql": "database",
+            "redis-cache": "cache",
+            "elasticsearch": "search",
+            "clickhouse-olap": "analytics",
+            "aws-s3": "storage",
+            "firebase-fcm": "notification",
+            "opentelemetry-collector": "observability",
+        }
+        nodes: list[dict[str, Any]] = [
+            {
+                "id": nid,
+                "slug": slug,
+                "category": category_by_slug[slug],
+                "layer": layer,
+                "label": label,
+                "rationale": rationale,
+                "position": {"x": x, "y": y},
+                "replicas": 3 if layer in ("data", "storage", "async") else 2 if layer in ("application", "gateway", "compute", "security") else 1,
+                "protocols": ["HTTPS"],
+                "limits": {},
+            }
+            for nid, slug, label, layer, x, y, rationale in specs
+        ]
+        pairs = [
+            ("client", "cdn", "HTTPS", "Load static assets and restaurant photos"),
+            ("client", "gateway", "HTTPS", "Authenticated ordering, restaurant, and delivery APIs"),
+            ("gateway", "auth", "HTTPS", "Validate JWT and role permissions"),
+            ("auth", "main_db", "SQL", "Read/write accounts and sessions"),
+            ("gateway", "user_svc", "HTTPS", "Manage customer profiles and addresses"),
+            ("user_svc", "main_db", "SQL", "Persist user records"),
+            ("gateway", "restaurant_svc", "HTTPS", "Manage restaurant profiles and status"),
+            ("restaurant_svc", "main_db", "SQL", "Persist restaurants"),
+            ("restaurant_svc", "broker", "Kafka", "Publish RestaurantUpdated"),
+            ("gateway", "menu_svc", "HTTPS", "Browse and update menu items"),
+            ("menu_svc", "main_db", "SQL", "Persist menus and availability"),
+            ("menu_svc", "redis", "RESP", "Cache hot menu payloads"),
+            ("menu_svc", "object_storage", "S3 API", "Store dish photos"),
+            ("gateway", "search_svc", "HTTPS", "Search nearby restaurants and dishes"),
+            ("search_svc", "search_index", "HTTPS", "Query geo and text discovery index"),
+            ("broker", "search_index", "Kafka", "Index restaurant and menu updates"),
+            ("gateway", "cart_svc", "HTTPS", "Update cart and apply coupons"),
+            ("cart_svc", "redis", "RESP", "Persist fast working cart"),
+            ("gateway", "order_svc", "HTTPS", "Place idempotent food order"),
+            ("order_svc", "main_db", "SQL", "Persist order, items, and outbox atomically"),
+            ("order_svc", "payment_svc", "HTTPS", "Authorize and capture payment"),
+            ("payment_svc", "main_db", "SQL", "Persist payment and refund ledger"),
+            ("payment_svc", "broker", "Kafka", "Publish PaymentCaptured and RefundIssued"),
+            ("order_svc", "broker", "Kafka", "Publish OrderPlaced and OrderAccepted"),
+            ("broker", "dispatch_svc", "Kafka", "Trigger partner assignment on OrderAccepted"),
+            ("dispatch_svc", "redis", "RESP", "Lookup nearby online delivery partners (Redis Geo)"),
+            ("dispatch_svc", "main_db", "SQL", "Atomic claim constraint preventing double assignment"),
+            ("dispatch_svc", "broker", "Kafka", "Publish DeliveryAssigned"),
+            ("gateway", "tracking_svc", "HTTPS", "Submit delivery partner GPS updates"),
+            ("tracking_svc", "redis", "RESP", "Update latest live coordinates"),
+            ("tracking_svc", "object_storage", "S3 API", "Store proof-of-delivery photo"),
+            ("tracking_svc", "broker", "Kafka", "Publish LocationUpdated and OrderDelivered"),
+            ("broker", "websocket", "Kafka", "Stream live order and GPS updates"),
+            ("websocket", "client", "WebSocket", "Push live ETA and status to customer"),
+            ("broker", "notification", "Kafka", "Consume order, delivery, and refund events"),
+            ("notification", "push", "HTTPS", "Send push, SMS, and email alerts"),
+            ("gateway", "review_svc", "HTTPS", "Submit restaurant and driver rating"),
+            ("review_svc", "main_db", "SQL", "Persist reviews"),
+            ("gateway", "admin_svc", "HTTPS", "Manage disputes, payouts, and fraud checks"),
+            ("admin_svc", "main_db", "SQL", "Persist dispute resolutions and audit logs"),
+            ("broker", "olap", "Kafka", "Ingest order and delivery metrics"),
+            ("broker", "dlq", "Kafka", "Quarantine exhausted events"),
+            ("cdn", "object_storage", "HTTPS", "Origin fetch menu and restaurant images"),
+            ("gateway", "observability", "OTLP", "Emit traces, metrics, and structured logs"),
+            ("order_svc", "observability", "OTLP", "Track order latency and failure rates"),
+            ("dispatch_svc", "observability", "OTLP", "Monitor dispatch contention and assignment latency"),
+            ("payment_svc", "observability", "OTLP", "Track payment webhook errors and refund reconciliation"),
+            ("tracking_svc", "observability", "OTLP", "Measure GPS ingestion lag and ETA accuracy"),
+            ("broker", "observability", "OTLP", "Expose consumer lag and dead-letter queue depth"),
+        ]
+        return {
+            "title": title,
+            "summary": (
+                "A multi-vendor food delivery marketplace separating geo-indexed restaurant and menu "
+                "discovery from strongly consistent order placement, idempotent payment processing, "
+                "atomic delivery-partner assignment, and real-time GPS tracking. PostgreSQL is the "
+                "authoritative transactional store; Redis caches hot menus, carts, and live partner "
+                "coordinates; Kafka decouples order, dispatch, tracking, notification, and analytics events."
+            ),
+            "nodes": nodes,
+            "edges": [{"source_id": s, "target_id": d, "protocol": p, "label": l} for s, d, p, l in pairs],
+            "requirements": {
+                "expected_users": 250000,
+                "expected_qps": 5000,
+                "availability_target": 99.9,
+                "data_durability_required": True,
+                "regions": 1,
+            },
+            "domain_entities": [
+                {"id": "user", "name": "User", "description": "Customer, restaurant operator, delivery partner, or admin account.", "attributes": ["id", "email", "role", "created_at"], "relationships": ["Customer places Order", "Partner executes Delivery"]},
+                {"id": "restaurant", "name": "Restaurant", "description": "Merchant profile, location, hours, and active status.", "attributes": ["id", "owner_id", "name", "latitude", "longitude", "status"], "relationships": ["Restaurant owns MenuItem", "Restaurant receives Order"]},
+                {"id": "menu-item", "name": "MenuItem", "description": "Orderable dish with pricing, category, and availability.", "attributes": ["id", "restaurant_id", "name", "price", "available"], "relationships": ["MenuItem belongs to Restaurant"]},
+                {"id": "cart", "name": "Cart", "description": "Working customer basket scoped to a restaurant.", "attributes": ["id", "customer_id", "restaurant_id", "items", "coupon_code"], "relationships": ["Cart converts into Order"]},
+                {"id": "order", "name": "Order", "description": "Customer food order moving through placed, accepted, preparing, picked_up, delivered, cancelled.", "attributes": ["id", "customer_id", "restaurant_id", "status", "total", "idempotency_key"], "relationships": ["Order has OrderItem", "Order has Payment", "Order has Delivery"]},
+                {"id": "order-item", "name": "OrderItem", "description": "Line item snapshot of a menu item and unit price.", "attributes": ["id", "order_id", "menu_item_id", "quantity", "unit_price"], "relationships": ["OrderItem belongs to Order"]},
+                {"id": "payment", "name": "Payment", "description": "Idempotent charge and refund record linked to an order.", "attributes": ["id", "order_id", "provider_ref", "amount", "status", "idempotency_key"], "relationships": ["Payment belongs to Order"]},
+                {"id": "delivery-partner", "name": "DeliveryPartner", "description": "Courier availability, vehicle info, and latest coordinates.", "attributes": ["id", "account_id", "online", "latitude", "longitude"], "relationships": ["DeliveryPartner assigned to Delivery"]},
+                {"id": "delivery", "name": "Delivery", "description": "Atomic assignment record linking an order to one courier with proof of delivery.", "attributes": ["id", "order_id", "partner_id", "status", "pod_image_key"], "relationships": ["Unique active assignment per order_id"]},
+                {"id": "review", "name": "Review", "description": "Customer rating for a completed order's restaurant and courier.", "attributes": ["id", "order_id", "customer_id", "rating", "comment"], "relationships": ["Review belongs to Order"]},
+                {"id": "dispute", "name": "Dispute", "description": "Admin-managed refund or delivery dispute case.", "attributes": ["id", "order_id", "reason", "status", "resolution"], "relationships": ["Dispute belongs to Order"]},
+            ],
+            "assumptions": [
+                "Duplicate order and payment prevention uses client idempotency keys plus PostgreSQL unique constraints and transactional outbox publishing.",
+                "Two delivery partners cannot claim the same order: Delivery Assignment executes an atomic conditional update on delivery.order_id in PostgreSQL.",
+                "Payment success followed by restaurant rejection triggers an automatic compensating refund job and customer notification.",
+                "Redis Geo tracks live courier locations for fast nearby lookup; durable order and delivery state always lives in PostgreSQL.",
+                "Peak lunch/dinner spikes are absorbed via autoscaling, cached menus, read replicas, and bounded Kafka topics with dead-letter queues.",
+            ],
+            "evidence_links": [],
+            "alternatives_considered": [
+                {"component_slug": "go-microservice", "considered_against": "Modular Monolith (Launch Starting Point)", "rationale": "Start as a modular monolith with bounded Restaurant/Menu/Order/Dispatch/Tracking modules plus PostgreSQL and Redis for early launch; split Dispatch/Tracking when spike load justifies independent scaling."},
+                {"component_slug": "postgresql", "considered_against": "mongodb", "rationale": "Strong ACID transactions are required for order placement, payment ledger, and atomic single-courier delivery assignment."},
+                {"component_slug": "redis-cache", "considered_against": "PostGIS-only courier lookup", "rationale": "Redis Geo absorbs high-frequency GPS writes without overloading the primary OLTP database."},
+            ],
+        }
+
+    def _build_event_ticketing_proposal(self, target_text: str) -> dict[str, Any]:
+        """Domain-accurate real-time event booking & ticketing proposal (e.g. SeatFlow)."""
+        title = self._extract_title(
+            target_text,
+            "Event Booking & Ticketing Platform Architecture",
         )
         specs = [
             ("client", "mobile-web-client", "Web & Mobile App", "client", 40, 400, "Customers browse events, select seats, pay, and show QR tickets; organizers and staff manage events and scan entries."),
@@ -210,34 +380,31 @@ class MockLLMAdapter(BaseLLMAdapter):
             },
             "domain_entities": [
                 {"id": "user", "name": "User", "description": "Registered customer, organizer, venue staff, or admin account.", "attributes": ["id", "email", "role", "password_hash", "created_at"], "relationships": ["User places Booking", "Organizer creates Event"]},
-                {"id": "organizer", "name": "Organizer", "description": "Event organizer profile managing events, pricing tiers, and payouts.", "attributes": ["id", "account_id", "organization_name", "payout_account_ref", "verified"], "relationships": ["Organizer belongs to User", "Organizer publishes Event"]},
-                {"id": "event", "name": "Event", "description": "Bookable concert, sports event, conference, or show.", "attributes": ["id", "organizer_id", "venue_id", "title", "category", "starts_at", "status"], "relationships": ["Event belongs to Organizer and Venue", "Event has many Booking"]},
-                {"id": "venue", "name": "Venue", "description": "Physical venue containing sections and seat layouts.", "attributes": ["id", "name", "city", "capacity", "seating_map_key"], "relationships": ["Venue contains VenueSection and Seat"]},
-                {"id": "venue-section", "name": "VenueSection", "description": "Named seating section within a venue with price tier and base price.", "attributes": ["id", "venue_id", "name", "price_tier", "base_price"], "relationships": ["VenueSection belongs to Venue", "VenueSection groups Seat"]},
-                {"id": "seat", "name": "Seat", "description": "Individual reservable seat with section, row, and price tier.", "attributes": ["id", "venue_id", "section_id", "row_label", "seat_number", "status"], "relationships": ["Seat belongs to VenueSection", "Seat reserved by SeatHold"]},
+                {"id": "event", "name": "Event", "description": "Bookable concert, sports event, conference, or show.", "attributes": ["id", "organizer_id", "venue_id", "title", "category", "starts_at", "status"], "relationships": ["Event belongs to Venue", "Event has many Booking"]},
+                {"id": "venue", "name": "Venue", "description": "Physical venue containing sections and seat layouts.", "attributes": ["id", "name", "city", "capacity", "seating_map_key"], "relationships": ["Venue contains Seat"]},
+                {"id": "seat", "name": "Seat", "description": "Individual reservable seat with section, row, and price tier.", "attributes": ["id", "venue_id", "section", "row_label", "seat_number", "price_tier"], "relationships": ["Seat belongs to Venue", "Seat reserved by SeatHold"]},
                 {"id": "seat-hold", "name": "SeatHold", "description": "Temporary TTL-bounded reservation preventing concurrent double booking.", "attributes": ["id", "event_id", "seat_id", "user_id", "expires_at", "status"], "relationships": ["Unique active hold per (event_id, seat_id)"]},
-                {"id": "booking", "name": "Booking", "description": "Customer order following state machine PENDING -> SEAT_HELD -> PAYMENT_PENDING -> CONFIRMED -> TICKET_ISSUED (or FAILED/EXPIRED/REFUNDED).", "attributes": ["id", "user_id", "event_id", "status", "total_amount", "idempotency_key", "created_at"], "relationships": ["Booking has many BookingItem", "Booking has Payment"]},
+                {"id": "booking", "name": "Booking", "description": "Customer order binding selected seats to payment and tickets.", "attributes": ["id", "user_id", "event_id", "status", "total_amount", "idempotency_key", "created_at"], "relationships": ["Booking has many BookingItem", "Booking has Payment"]},
                 {"id": "booking-item", "name": "BookingItem", "description": "Line item associating a single seat with a booking.", "attributes": ["id", "booking_id", "seat_id", "unit_price"], "relationships": ["Unique confirmed (event_id, seat_id) prevents double booking"]},
                 {"id": "payment", "name": "Payment", "description": "Idempotent payment transaction and external PSP reference.", "attributes": ["id", "booking_id", "provider_ref", "amount", "currency", "status", "idempotency_key"], "relationships": ["Payment belongs to Booking", "Payment may have Refund"]},
-                {"id": "ticket", "name": "Ticket", "description": "Issued digital ticket with unique hashed QR token for single-use entry.", "attributes": ["id", "booking_id", "seat_id", "qr_token_hash", "status", "scanned_at"], "relationships": ["Ticket issued per confirmed BookingItem", "Ticket records TicketScan"]},
-                {"id": "ticket-scan", "name": "TicketScan", "description": "Immutable entrance check-in audit record preventing duplicate entry.", "attributes": ["id", "ticket_id", "event_id", "staff_account_id", "gate_id", "result", "scanned_at"], "relationships": ["TicketScan belongs to Ticket"]},
-                {"id": "refund", "name": "Refund", "description": "Cancellation or late-payment recovery refund linked to payment and booking.", "attributes": ["id", "payment_id", "booking_id", "amount", "reason", "status"], "relationships": ["Refund references Payment and Booking"]},
+                {"id": "ticket", "name": "Ticket", "description": "Issued digital ticket with unique hashed QR token for single-use entry.", "attributes": ["id", "booking_id", "seat_id", "qr_token_hash", "status", "scanned_at"], "relationships": ["Ticket issued per confirmed BookingItem"]},
+                {"id": "refund", "name": "Refund", "description": "Cancellation refund linked to a captured payment and booking.", "attributes": ["id", "payment_id", "booking_id", "amount", "reason", "status"], "relationships": ["Refund references Payment and Booking"]},
             ],
             "assumptions": [
+                "Workload sizing baseline: 5M registered users, 500K DAU (~50K normal / 250K peak concurrent), 100K daily bookings, peak 10K bookings/min (~167 writes/sec; read/search traffic ~50-60x higher).",
+                "Booking & Payment Saga lifecycle: PENDING -> SEAT_HELD -> PAYMENT_PENDING -> CONFIRMED -> TICKET_ISSUED. Failed/expired holds transition to FAILED/EXPIRED -> RELEASE_HOLD.",
+                "Late payment success after hold expiry triggers an automatic compensating REFUND via the transactional outbox rather than silently issuing an invalid ticket.",
                 "Double-booking prevention is guaranteed by PostgreSQL ACID transactions and partial unique indexes on active (event_id, seat_id) holds/bookings — never by Redis locks alone.",
                 "Popular event on-sale spikes are absorbed by a CDN-edge virtual waiting room, token-bucket rate limiting, admission control, and horizontal autoscaling.",
-                "Payments use client and provider idempotency keys, signed webhooks, a transactional outbox, and scheduled reconciliation to recover from failed confirmations.",
+                "Payments authorize before capture, deduplicate webhooks on (provider_ref, event_id), use a transactional outbox, and run periodic refund reconciliation.",
                 "Ticket QR verification executes an atomic single-use status transition (issued -> scanned) with offline-cached signed tokens at venue scanners as fallback.",
                 "PostgreSQL runs with Multi-AZ synchronous standby and automated failover; Redis, Elasticsearch, and ClickHouse are derived stores rebuildable from authoritative events.",
                 "Asynchronous event topics enforce bounded retries and dead-letter queues (DLQ) so notification or analytics downtime never blocks bookings.",
-                "Booking lifecycle state machine: PENDING -> SEAT_HELD -> PAYMENT_PENDING -> CONFIRMED -> TICKET_ISSUED; failures or expiry transition to FAILED/EXPIRED and release the hold. Late payment capture after hold expiry triggers automatic refund/reconciliation; duplicate webhooks are idempotent no-ops.",
-                "Workload sizing rationale (hypothetical 500K DAU, 250K peak concurrent users, 10K bookings/min ≈ 167 booking writes/sec peak): read-heavy event search warrants Redis + Elasticsearch; transactional booking writes stay comfortably on Multi-AZ PostgreSQL with connection pooling.",
-                "Launch alternative: for under ~20K concurrent users, start as a Modular Monolith (single deployable with bounded domain modules, PostgreSQL, Redis, and background worker queue) and extract Kafka/ClickHouse/microservices only when measured contention warrants it.",
                 "Cloud-provider-independent design: AWS (ECS/RDS/ElastiCache/MSK/S3/CloudFront), Azure (AKS/PostgreSQL Flexible/Redis/Event Hubs/Blob/Front Door), and GCP (GKE/Cloud SQL/Memorystore/Pub/Sub/GCS/Cloud CDN) map 1:1.",
             ],
             "evidence_links": [],
             "alternatives_considered": [
-                {"component_slug": "go-microservice", "considered_against": "Modular Monolith (early launch)", "rationale": "At lower initial traffic (<20K PCU), a modular monolith with bounded schemas cuts operational overhead; independently scaled services become justified for 250K PCU on-sale bursts."},
+                {"component_slug": "go-microservice", "considered_against": "Modular Monolith (Launch Starting Point)", "rationale": "At 500K DAU / 10K peak bookings/min, separate services isolate search, seat holds, payments, and QR scans. For an early launch (<50K DAU), start with a single modular monolith + PostgreSQL + Redis + background worker and split hot boundaries only when measured load justifies it."},
                 {"component_slug": "postgresql", "considered_against": "mongodb", "rationale": "Strong ACID transactions and unique constraints on (event_id, seat_id) are essential to guarantee zero double booking; MongoDB adds complexity for multi-row seat holds."},
                 {"component_slug": "redis-cache", "considered_against": "Redis-only distributed locking (Redlock)", "rationale": "Using Redis for hot reads/TTL hints while enforcing final reservation ownership in PostgreSQL eliminates split-brain double-booking risks."},
                 {"component_slug": "apache-kafka", "considered_against": "rabbitmq", "rationale": "Kafka provides replayable streams for fan-out to ticketing, notifications, WebSockets, and analytics; RabbitMQ is simpler for smaller task-queue workloads."},

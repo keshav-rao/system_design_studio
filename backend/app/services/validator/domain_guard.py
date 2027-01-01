@@ -1,8 +1,9 @@
 """Deterministic domain identity extraction and cross-artifact contamination gate.
 
 Extracts a domain fingerprint (domain label, expected concepts/entities, forbidden
-cross-domain terms) from user requirements and validates generated proposals/IR
-before compilation or export.
+cross-domain terms) from user requirements using weighted scoring (title/opening
+lines weighted highest, negation/comparison clauses stripped) and validates
+generated proposals/IR before compilation or export.
 """
 
 from __future__ import annotations
@@ -68,6 +69,15 @@ class DomainCheckResult:
         return "Domain validation failed — " + "; ".join(parts) + "."
 
 
+# Strips comparison/negation clauses so references like
+# "without importing concepts from SeatFlow" or "unlike YouTube" never hijack domain.
+_COMPARISON_CLAUSE_RE = re.compile(
+    r"(?i)(?:without\s+importing\s+concepts\s+from\s+[A-Za-z0-9_-]+|"
+    r"(?:that|which)\s+[A-Za-z0-9_-]+\s+does\s+not(?:\s+fully)?\s+\w+|"
+    r"unlike\s+[A-Za-z0-9_-]+|"
+    r"instead\s+of\s+clon(?:e|ing)\s+[^.\n]+)"
+)
+
 _VIDEO_FORBIDDEN: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("video transcoding", re.compile(r"\btranscod\w*\b", re.IGNORECASE)),
     ("HLS/DASH streaming", re.compile(r"\b(?:hls|mpeg[- ]?dash|m3u8|mpd)\b", re.IGNORECASE)),
@@ -79,7 +89,44 @@ _VIDEO_FORBIDDEN: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("thumbnail generator", re.compile(r"\bthumbnail\s+generator\b", re.IGNORECASE)),
 )
 
+_TICKETING_FORBIDDEN: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("event ticketing", re.compile(r"\b(?:seat\s+hold|qr[- ]?code\s+ticket|venue\s+staff|box\s+office|seatflow)\b", re.IGNORECASE)),
+)
+
 DOMAIN_SPECS: tuple[DomainSpec, ...] = (
+    DomainSpec(
+        domain="food_delivery",
+        detect_pattern=re.compile(
+            r"\b(?:foodfleet|food\s+delivery|restaurant(?:s)?|menu\s+(?:service|items?|management)|"
+            r"delivery\s+partner(?:s)?|swiggy|doordash|ubereats|zomato|proof\s+of\s+delivery|"
+            r"order\s+preparation|delivery\s+assignment)\b",
+            re.IGNORECASE,
+        ),
+        required_entities=(
+            "User",
+            "Restaurant",
+            "MenuItem",
+            "Order",
+            "Payment",
+            "Delivery",
+        ),
+        required_concept_patterns=(
+            ("Restaurant service", re.compile(r"\brestaurant\b", re.IGNORECASE)),
+            ("Menu service", re.compile(r"\bmenu\b", re.IGNORECASE)),
+            ("Order service", re.compile(r"\border\b", re.IGNORECASE)),
+            ("Delivery/Tracking", re.compile(r"\b(?:delivery|tracking)\b", re.IGNORECASE)),
+            ("Payment processing", re.compile(r"\bpayment\b", re.IGNORECASE)),
+        ),
+        forbidden_patterns=_VIDEO_FORBIDDEN + _TICKETING_FORBIDDEN + (
+            ("dating/swipes", re.compile(r"\b(?:swipe\s+service|matching\s+service|dating\s+app)\b", re.IGNORECASE)),
+        ),
+        required_workflows=(
+            "browse restaurant & menu",
+            "order placement & payment",
+            "delivery partner assignment",
+            "real-time delivery tracking",
+        ),
+    ),
     DomainSpec(
         domain="event_ticketing",
         detect_pattern=re.compile(
@@ -125,9 +172,7 @@ DOMAIN_SPECS: tuple[DomainSpec, ...] = (
             ("Swipe/Discovery", re.compile(r"\b(?:swipe|discovery)\b", re.IGNORECASE)),
             ("Matching", re.compile(r"\bmatch(?:ing|es)?\b", re.IGNORECASE)),
         ),
-        forbidden_patterns=_VIDEO_FORBIDDEN + (
-            ("ticketing", re.compile(r"\b(?:seat\s+hold|qr\s+ticket|venue\s+staff)\b", re.IGNORECASE)),
-        ),
+        forbidden_patterns=_VIDEO_FORBIDDEN + _TICKETING_FORBIDDEN,
         required_workflows=("discovery", "mutual match", "messaging"),
     ),
     DomainSpec(
@@ -143,8 +188,7 @@ DOMAIN_SPECS: tuple[DomainSpec, ...] = (
             ("Transcoding/Processing", re.compile(r"\b(?:transcod|encod|packag)\w*\b", re.IGNORECASE)),
             ("Playback/CDN", re.compile(r"\b(?:playback|cdn|manifest)\b", re.IGNORECASE)),
         ),
-        forbidden_patterns=(
-            ("ticketing", re.compile(r"\b(?:seat\s+hold|qr\s+ticket|venue\s+staff|double[- ]?book\w*)\b", re.IGNORECASE)),
+        forbidden_patterns=_TICKETING_FORBIDDEN + (
             ("dating/swipes", re.compile(r"\b(?:swipe\s+service|dating\s+app)\b", re.IGNORECASE)),
         ),
         required_workflows=("creator upload & transcode", "authorized playback"),
@@ -154,41 +198,60 @@ DOMAIN_SPECS: tuple[DomainSpec, ...] = (
 _SPEC_BY_NAME = {spec.domain: spec for spec in DOMAIN_SPECS}
 
 
+def _score_domain(spec: DomainSpec, head_text: str, body_text: str) -> int:
+    """Weighted score: opening lines / title matches count 4x; distinct terms add bonus."""
+    head_hits = [m.group(0).lower() for m in spec.detect_pattern.finditer(head_text)]
+    body_hits = [m.group(0).lower() for m in spec.detect_pattern.finditer(body_text)]
+    distinct = len(set(head_hits) | set(body_hits))
+    return len(head_hits) * 4 + len(body_hits) + distinct * 2
+
+
 def extract_domain_fingerprint(
     app_description: str,
     *,
     functional_requirements: list[dict[str, object]] | None = None,
     planning_context: str = "",
 ) -> DomainFingerprint:
-    """Deterministically infer the project's domain fingerprint from user inputs."""
-    # Prioritize app_description strongly so vendor/context text never hijacks domain.
-    primary = (app_description or "").strip()
+    """Deterministically infer the project's domain fingerprint using weighted scoring."""
+    raw = (app_description or "").strip()
+    cleaned = _COMPARISON_CLAUSE_RE.sub(" ", raw)
+    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
+    head_text = " ".join(lines[:2])
+    body_text = " ".join(lines[2:])
     fr_text = " ".join(
         f"{item.get('title', '')} {item.get('description', '')}"
         for item in (functional_requirements or [])
     )
-    combined = f"{primary} {fr_text}".strip()
+    if fr_text.strip():
+        body_text = f"{body_text} {fr_text}"
 
-    # Check event_ticketing and dating_social before video_streaming so phrases like
-    # "event streaming" or "dashboard" never misclassify ticketing/dating as video.
-    for spec in DOMAIN_SPECS:
-        if spec.detect_pattern.search(combined):
-            return DomainFingerprint(
-                domain=spec.domain,
-                required_entities=spec.required_entities,
-                required_workflows=spec.required_workflows,
-                spec=spec,
-            )
+    scored = [
+        (_score_domain(spec, head_text, body_text), idx, spec)
+        for idx, spec in enumerate(DOMAIN_SPECS)
+    ]
+    best_score, _, best_spec = max(scored, key=lambda item: (item[0], -item[1]))
+    if best_score > 0:
+        return DomainFingerprint(
+            domain=best_spec.domain,
+            required_entities=best_spec.required_entities,
+            required_workflows=best_spec.required_workflows,
+            spec=best_spec,
+        )
 
     if planning_context:
-        for spec in DOMAIN_SPECS:
-            if spec.detect_pattern.search(planning_context):
-                return DomainFingerprint(
-                    domain=spec.domain,
-                    required_entities=spec.required_entities,
-                    required_workflows=spec.required_workflows,
-                    spec=spec,
-                )
+        cleaned_ctx = _COMPARISON_CLAUSE_RE.sub(" ", planning_context)
+        ctx_scored = [
+            (_score_domain(spec, "", cleaned_ctx), idx, spec)
+            for idx, spec in enumerate(DOMAIN_SPECS)
+        ]
+        ctx_score, _, ctx_spec = max(ctx_scored, key=lambda item: (item[0], -item[1]))
+        if ctx_score > 0:
+            return DomainFingerprint(
+                domain=ctx_spec.domain,
+                required_entities=ctx_spec.required_entities,
+                required_workflows=ctx_spec.required_workflows,
+                spec=ctx_spec,
+            )
 
     return DomainFingerprint(
         domain="generic",
@@ -218,7 +281,6 @@ def evaluate_domain_consistency(
             missing_entities=(),
         )
 
-    # Scan title, summary, node labels/ids/rationales, and edge labels for contamination.
     component_text = " ".join(
         [
             title,
@@ -264,7 +326,6 @@ def infer_domain_from_title_and_summary(title: str, summary: str) -> DomainFinge
 
 def validate_design_document(design: DesignDocument) -> list[ValidationIssue]:
     """ValidatorService rule checking for cross-domain contamination inside a design."""
-    # Check nodes for obvious mixed-domain contamination (e.g., ticketing + transcoding).
     text = " ".join(
         f"{n.id} {n.slug} {n.label or ''} {n.rationale or ''}" for n in design.nodes
     )
@@ -282,27 +343,34 @@ def validate_design_document(design: DesignDocument) -> list[ValidationIssue]:
             re.IGNORECASE,
         )
     )
-    if has_ticketing and has_video:
+    has_food = bool(
+        re.search(
+            r"\b(?:restaurant\s+service|menu\s+service|delivery\s+assignment)\b",
+            text,
+            re.IGNORECASE,
+        )
+    )
+    if (has_ticketing and has_video) or (has_food and (has_video or has_ticketing)):
         return [
             ValidationIssue(
                 rule_id=RULE_ID,
                 severity=Severity.ERROR,
                 message=(
-                    "Architecture mixes unrelated domain components (event ticketing "
-                    "and video streaming/transcoding)."
+                    "Architecture mixes unrelated domain components across distinct "
+                    "product domains."
                 ),
                 node_ids=[
                     n.id
                     for n in design.nodes
                     if re.search(
-                        r"\b(?:transcod\w*|playback\s+session|channel\s+service|drm)\b",
+                        r"\b(?:transcod\w*|playback\s+session|channel\s+service|drm|seat\s+hold|qr\s+verif\w*)\b",
                         f"{n.id} {n.label or ''} {n.rationale or ''}",
                         re.IGNORECASE,
                     )
                 ],
                 suggestion=(
-                    "Remove video-streaming services (transcoding, channels, playback, DRM) "
-                    "or regenerate against the correct domain fingerprint."
+                    "Remove components belonging to unrelated domains and regenerate "
+                    "against the correct domain fingerprint."
                 ),
             )
         ]

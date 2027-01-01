@@ -45,6 +45,10 @@ import { renderWorkflowDiagram } from './workflow/workflowSvg'
 type Page = 'home'|'canvas'|'library'|'projects'|'discover'|'results'
 const PAGES: Page[] = ['canvas','library','projects','discover','results']
 const pageOf = (): Page => PAGES.find(p=>p===window.location.pathname.split('/')[1]) ?? 'home'
+const resultsProjectIdOf = (): string | null => {
+  const parts = window.location.pathname.split('/').filter(Boolean)
+  return parts[0] === 'results' && parts[1] ? parts[1] : null
+}
 const STORE = 'system-design-studio'
 type PaletteItem = { slug: string; name: string; category: string; description: string; color: string; config?: Record<string, unknown> }
 const PAGE_SIZE = 80
@@ -115,18 +119,56 @@ async function toJpg(diagram: Diagram, board: Board | null, moved: Record<string
 }
 async function toHtml(diagram: Diagram, lld: LldModel, workflow?: WorkflowModel) {
   const version = diagram.designVersion ?? 1
-  const primaryFlow = workflow?.flows[0]
-  const [architectureSvg, lldSvg, workflowSvg] = await Promise.all([
+  const flows = workflow?.flows ?? []
+  const isTicketing = /\b(seatflow|ticket(?:s|ing)?|event\s+booking|seat\s+hold|venue)\b/i.test(
+    `${diagram.name} ${diagram.nodes.map(n => n.data.label).join(' ')}`,
+  )
+  // Order core domain workflow ahead of login flow in HTML exports so the primary journey leads.
+  const orderedFlows = flows.length > 1 ? [flows[1], flows[0], ...flows.slice(2)] : flows
+  const [architectureSvg, lldSvg, ...renderedFlows] = await Promise.all([
     renderDiagram(diagram.name, diagram.nodes.map(toDiagramNode), diagram.edges.map(toDiagramEdge), version),
     renderLldDiagram(lld, { title: diagram.name, version }),
-    primaryFlow ? renderWorkflowDiagram(primaryFlow, { title: diagram.name, version }) : Promise.resolve(undefined),
+    ...orderedFlows.map(flow => renderWorkflowDiagram(flow, { title: diagram.name, version })),
   ])
+  const workflowSvgs = orderedFlows.map((flow, i) => ({
+    title: flow.title,
+    description: flow.description,
+    svg: renderedFlows[i],
+  }))
   const html = renderHtmlReport({
     title: diagram.name,
     version,
     lldSvg,
     architectureSvg,
-    workflowSvg,
+    workflowSvgs,
+    ...(isTicketing ? {
+      sagaNotes: {
+        title: 'Booking & Payment Saga State Machine',
+        states: ['PENDING', 'SEAT_HELD', 'PAYMENT_PENDING', 'CONFIRMED', 'TICKET_ISSUED (or FAILED / EXPIRED → RELEASE_HOLD)'],
+        rules: [
+          ['When does a booking become confirmed?', 'Only inside an atomic PostgreSQL transaction after payment capture succeeds AND the SeatHold is still active or atomically re-acquired.'],
+          ['Does payment authorize before capture?', 'Yes: PaymentIntent is authorized during checkout and captured once seat validity is re-checked, avoiding charging for expired seats.'],
+          ['What if payment succeeds after hold expiry?', 'The booking is NOT confirmed if another user now holds the seat; a compensating AUTO_REFUND job is triggered via the transactional outbox and the customer is notified.'],
+          ['What if a webhook arrives twice?', 'Webhook handlers deduplicate on (provider_ref, event_id) with a unique database constraint and return 200 OK idempotently without re-issuing tickets.'],
+          ['Who releases seats on failure or expiry?', 'A scheduled hold-expiry reconciler marks expired holds (expires_at < now()) as expired, releases the DB uniqueness lock, and emits SeatHoldExpired to refresh WebSocket maps.'],
+          ['How are refunds reconciled?', 'Cancellation creates a Refund(status=pending) row and outbox event; the PSP refund webhook transitions it to completed/failed, and a periodic reconciliation job alerts on mismatches.'],
+        ],
+      },
+      architectureAlternatives: [
+        {
+          name: 'Modular Monolith (Launch / < 50K DAU)',
+          when: 'Early launch, small engineering team, moderate traffic spikes.',
+          stack: '1 deployable backend (bounded Event/Seat/Booking/Payment/Ticket modules) + PostgreSQL + Redis + background worker + S3/CDN.',
+          tradeoffs: 'Lowest cost and operational overhead; strong in-process transactions; split hot modules out once measured load requires it.',
+        },
+        {
+          name: 'Microservices + Event Stream (Scale / 500K DAU, 10K bookings/min)',
+          when: 'Major concert/sports on-sale spikes, independent scaling of discovery, holds, and QR gate scans.',
+          stack: 'Bounded services + PostgreSQL (authoritative) + Redis (hot cache/TTL) + Kafka (fan-out + DLQ) + Elasticsearch + ClickHouse + CDN Waiting Room.',
+          tradeoffs: 'Isolates failure domains and absorbs spikes cleanly, but requires distributed tracing, outbox/CDC, and higher cloud spend.',
+        },
+      ],
+    } : {}),
     lldClasses: lld.classes.map(c => ({
       name: c.name,
       stereotype: c.stereotype,
@@ -278,8 +320,22 @@ function SketcherWorkspace() {
   useEffect(()=>{const fromApi=async()=>{try{const result=await api.getComponents(200); if(result.items?.length) setCatalog(result.items.map((item:ComponentItem)=>({slug:item.slug,name:item.name,category:item.category,description:item.description,color:COLORS[item.category]??COLORS.default})))}catch{/* keep editor usable offline */}}; void fromApi()},[])
   useEffect(()=>{setDiagram(d=>({...d,nodes,edges,updated:new Date().toISOString()}))},[nodes,edges])
   useEffect(()=>{try{localStorage.setItem(`${STORE}-diagram`,JSON.stringify(diagram))}catch{/* browser storage is full; Save still works */}},[diagram])
-  useEffect(()=>{const onPop=()=>setPage(pageOf());window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop)},[])
-  const navigate=(to:Page)=>{setPage(to);const path=to==='home'?'/':`/${to}`;if(window.location.pathname!==path)window.history.pushState(null,'',path)}
+  useEffect(()=>{const onPop=()=>{const nextPage=pageOf();setPage(nextPage);if(nextPage==='results'){const pid=resultsProjectIdOf();if(pid)void api.getLatestDesign(pid).then(d=>{setGeneratedDesign(d);try{localStorage.setItem(`${STORE}-design`,JSON.stringify(d))}catch{}},()=>undefined)}};window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop)},[])
+  // When landing directly on /results/<projectId> (or refreshing), always load THAT project from the API.
+  useEffect(()=>{
+    const pid=resultsProjectIdOf()
+    if(page==='results'&&pid&&generatedDesign?.project_id!==pid){
+      void api.getLatestDesign(pid).then(d=>{
+        setGeneratedDesign(d)
+        try{localStorage.setItem(`${STORE}-design`,JSON.stringify(d))}catch{}
+      },()=>notify('Could not load this project design.'))
+    }
+  },[page])
+  const navigate=(to:Page,projectId?:string)=>{
+    setPage(to)
+    const path=to==='home'?'/':to==='results'&&projectId?`/results/${projectId}`:`/${to}`
+    if(window.location.pathname!==path)window.history.pushState(null,'',path)
+  }
   const toastTimer=useRef(0)
   const notify=(msg:string)=>{setToast(msg);window.clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToast(''),msg.length>40?5000:2600)}
   notifyRef.current=notify
@@ -342,7 +398,7 @@ function SketcherWorkspace() {
       await mapResponse(design,saved?`${project.name} (version ${design.version_number})`:project.name,!saved,project.description??undefined);navigate('canvas')
     }catch{notify('Could not open this canvas. Check that the server is running.')}
   }
-  const showDesign=(design:DesignVersionResponse)=>{setGeneratedDesign(design);try{localStorage.setItem(`${STORE}-design`,JSON.stringify(design))}catch{/* browser storage is full */}navigate('results')}
+  const showDesign=(design:DesignVersionResponse)=>{setGeneratedDesign(design);try{localStorage.setItem(`${STORE}-design`,JSON.stringify(design))}catch{/* browser storage is full */}navigate('results',design.project_id)}
   const openProject=(p:ProjectResponse)=>{
     if(p.id===diagram.projectId&&dirty){navigate('canvas');return} // already open with edits: keep them
     guard(()=>{void(p.has_canvas?openSaved(p.id):api.getLatestDesign(p.id).then(openDesignCanvas)).catch(()=>notify('Could not open this project.'))})
@@ -396,6 +452,7 @@ function SketcherWorkspace() {
   const openArchitectureDetails=async()=>{setBusy(true);try{const projectId=diagram.projectId??generatedDesign?.project_id;if(!projectId){notify('Generate an architecture first.');return}showDesign(await api.getLatestDesign(projectId))}catch(e){notify(e instanceof Error&&e.message.startsWith('API 404')?'This canvas has no generated design to show.':'Could not load the design details.')}finally{setBusy(false)}}
 
   return <div className="app-shell">
+    {page==='results'&&!generatedDesign&&<main className="projects-page"><div className="projects-note">Loading design…</div></main>}
     {(authModalOpen || ((page==='discover'||page==='canvas') && authChecked)) && (!authUser || authUser.needs_username) ? (
       <AuthGate targetLabel={page==='discover'?'generating ideas':page==='canvas'?'opening the canvas':'managing your projects'} user={authUser} onAuthenticated={u=>{setAuthUser(u);setAuthModalOpen(false)}} onBack={()=>{setAuthModalOpen(false);if(page==='discover'||page==='canvas')navigate('home')}}/>
     ) : page==='discover' ? <DiscoveryFlow onBack={()=>navigate('home')} onGenerated={showDesign}/> : page==='results' && generatedDesign ? <ArchitectureResults design={generatedDesign} onBack={()=>navigate('discover')} onCanvas={design=>{setGeneratedDesign(design);if(design.project_id===diagram.projectId&&dirty&&(diagram.designVersion??0)>=design.version_number)navigate('canvas');else guard(()=>void openDesignCanvas(design))}}/> : page!=='canvas' ? <>

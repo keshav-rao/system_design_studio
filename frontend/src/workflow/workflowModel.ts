@@ -183,8 +183,8 @@ function buildAuthFlow(
     // Login credential verification
     ['li-email', 'creds-ok'],
     ['creds-ok', 'login-popup', 'Yes'],
-    ['creds-ok', 'fp-action', 'No'],
-    ['creds-ok', 'incorrect-email', 'No'],
+    ['creds-ok', 'fp-action', 'No · Forgot'],
+    ['creds-ok', 'incorrect-email', 'No · Wrong Input'],
     ['incorrect-email', 'error-msg'],
     ['login-popup', 'last-screen'],
 
@@ -205,6 +205,70 @@ function buildAuthFlow(
     'auth',
     'App Login User Flow',
     'End-to-end onboarding, social OAuth, email verification, credential check, and password reset workflow.',
+    rawNodes,
+    rawEdges,
+    ownerByMatch,
+  )
+}
+
+function buildFoodDeliveryWorkflow(
+  ownerByMatch: (label: string, subtitle?: string) => string | undefined,
+): WorkflowFlow {
+  const rawNodes: RawNode[] = [
+    ['role', 'Customer / Restaurant /\nDelivery Partner?', 'decision', undefined, 'Route each actor to their core workflow.'],
+
+    // Customer actor branch
+    ['browse', 'Restaurant Discovery\nScreen', 'screen', 'Nearby geo-search & filters', 'Shows open restaurants sorted by ETA and rating (<500 ms p95).'],
+    ['menu', 'Menu & Cart Screen', 'screen', 'Items, add-ons, coupons', 'Computes subtotal, taxes, and delivery fee.'],
+    ['place-order', 'Place Order & Pay', 'action', 'Address + Idempotency-Key', 'Creates pending order and authorizes payment atomically.'],
+    ['pay-ok', 'Payment\nAuthorized?', 'decision', undefined, 'Checks payment gateway response and signed webhook.'],
+    ['pay-fail', 'Payment Error /\nRetry Prompt', 'action', 'Switch method or cancel', 'No order sent to restaurant until payment succeeds.'],
+
+    // Restaurant actor branch
+    ['rest-orders', 'Restaurant Orders\nScreen', 'screen', 'Incoming queue & kitchen status', 'Restaurant operators view new orders and prep timers.'],
+    ['restaurant-accept', 'Restaurant Accepts\nOrder?', 'decision', undefined, 'Kitchen confirms capacity and preparation time.'],
+    ['reject-refund', 'Reject & Auto-Refund', 'system', 'Compensating refund + alert', 'Triggers automatic refund outbox job and notifies customer.'],
+    ['prep-order', 'Mark Preparing &\nReady for Pickup', 'action', 'Prep timer + handoff code', 'Publishes OrderReady event to dispatch nearby couriers.'],
+
+    // Delivery partner actor branch
+    ['partner-home', 'Delivery Partner\nScreen', 'screen', 'Online / offline toggle + map', 'Couriers toggle availability and view nearby delivery offers.'],
+    ['assign-partner', 'Assign Nearby\nDelivery Partner', 'system', 'Atomic claim prevents double assign', 'Redis Geo finds online couriers; PostgreSQL enforces 1 courier per order.'],
+    ['live-track', 'Live Tracking Screen', 'screen', 'Real-time GPS via WebSocket', 'Displays courier route and live ETA updates.'],
+    ['pod', 'Proof of Delivery\n& Completion', 'action', 'Photo / OTP confirmation', 'Marks order delivered and triggers payout calculation.'],
+    ['rate', 'Popup: Rate Restaurant\n& Delivery Partner', 'action', undefined, 'Collects ratings and closes the order journey.'],
+    ['done', 'Last Interaction Screen', 'terminal', undefined, 'Order history, kitchen queue, or courier earnings screen.'],
+  ]
+  const rawEdges: RawEdge[] = [
+    ['role', 'browse', 'Customer'],
+    ['role', 'rest-orders', 'Restaurant'],
+    ['role', 'partner-home', 'Delivery Partner'],
+
+    // Customer flow
+    ['browse', 'menu'],
+    ['menu', 'place-order'],
+    ['place-order', 'pay-ok'],
+    ['pay-ok', 'pay-fail', 'No'],
+    ['pay-fail', 'place-order', 'Retry'],
+    ['pay-ok', 'restaurant-accept', 'Yes'],
+
+    // Restaurant flow
+    ['rest-orders', 'restaurant-accept'],
+    ['restaurant-accept', 'reject-refund', 'No'],
+    ['reject-refund', 'done', undefined, 'dashed'],
+    ['restaurant-accept', 'prep-order', 'Yes'],
+    ['prep-order', 'assign-partner', undefined, 'dashed'],
+
+    // Delivery partner flow
+    ['partner-home', 'assign-partner', 'Accept Offer'],
+    ['assign-partner', 'live-track', undefined, 'dashed'],
+    ['live-track', 'pod'],
+    ['pod', 'rate'],
+    ['rate', 'done'],
+  ]
+  return compileFlow(
+    'food-delivery-flow',
+    'Order, Dispatch & Live Delivery Flow',
+    'End-to-end customer ordering, restaurant acceptance, atomic courier assignment, live GPS tracking, and proof of delivery.',
     rawNodes,
     rawEdges,
     ownerByMatch,
@@ -585,7 +649,9 @@ export function buildWorkflowModel(
 
   const flows: WorkflowFlow[] = [buildAuthFlow(ownerByMatch)]
 
-  if (/\b(seatflow|ticket(?:s|ing)?|event\s+booking|seat\s+(?:reserv\w*|hold|map|inventor\w*)|venue|double[- ]?book\w*)\b/i.test(hay)) {
+  if (/\b(foodfleet|food\s+delivery|restaurant|delivery\s+partner|swiggy|doordash|ubereats|zomato)\b/i.test(hay)) {
+    flows.push(buildFoodDeliveryWorkflow(ownerByMatch))
+  } else if (/\b(seatflow|ticket(?:s|ing)?|event\s+booking|seat\s+(?:reserv\w*|hold|map|inventor\w*)|venue|double[- ]?book\w*)\b/i.test(hay)) {
     flows.push(buildTicketingWorkflow(ownerByMatch))
   } else if (/\b(youtube|netflix|video\s+(?:streaming|platform|upload)|transcod\w*|hls|mpeg[- ]?dash)\b/i.test(hay)) {
     flows.push(buildVideoWorkflow(ownerByMatch))

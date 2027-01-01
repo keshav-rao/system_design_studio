@@ -70,6 +70,13 @@ const pascal = (s: string) =>
     .map(w => w[0].toUpperCase() + w.slice(1))
     .join('') || 'Component'
 
+const singular = (s: string): string => {
+  if (/ies$/i.test(s) && s.length > 3) return `${s.slice(0, -3)}y`
+  if (/(ses|xes|zes|ches|shes)$/i.test(s)) return s.slice(0, -2)
+  if (/s$/i.test(s) && !/ss$/i.test(s) && s.length > 2) return s.slice(0, -1)
+  return s
+}
+
 const camel = (s: string) => {
   const p = pascal(s)
   return p ? p[0].toLowerCase() + p.slice(1) : 'item'
@@ -323,37 +330,78 @@ export function buildLldModel(
     )
   }
 
-  // 5. Repositories per Database
-  const dbNodes = nodes.filter(n => kindOf.get(n.id) === 'database')
+  // 5. Repositories per Database (search/OLAP stores get workload-specific interfaces, never SQL CRUD)
+  const dbNodes = nodes.filter(n => ['database', 'warehouse'].includes(kindOf.get(n.id)!))
   const repoByNodeId = new Map<string, LldClass>()
   for (const db of dbNodes) {
+    const labelHay = `${db.id} ${db.slug} ${nodeName(db)}`.toLowerCase()
+    const isSearchStore = /elastic|meili|opensearch|search/.test(labelHay)
+    const isOlapStore = kindOf.get(db.id) === 'warehouse' || /clickhouse|olap|warehouse|analytics/.test(labelHay)
     const ownedTables = schema.tables.filter(t => t.store === db.id)
     const primaryTable = ownedTables[0]
-    const entityLabel = primaryTable ? pascal(primaryTable.name.replace(/s$/, '')) : 'Record'
-    const repoIfc = addClass({
-      name: `${pascal(nodeName(db).split('·')[0])}Repository`,
-      stereotype: 'repository',
-      pattern: 'Repository',
-      module: 'Repositories & Stores',
-      ownerNodeId: db.id,
-      attributes: [
-        { visibility: '-', name: 'pool', type: 'DbConnectionPool' },
-        { visibility: '-', name: 'readReplicaPool', type: 'DbConnectionPool' },
-      ],
-      methods: [
-        { visibility: '+', signature: `findById(id: UUID)`, returnType: `Promise<${entityLabel} | null>` },
-        { visibility: '+', signature: `save(entity: ${entityLabel})`, returnType: `Promise<${entityLabel}>` },
-        { visibility: '+', signature: 'withTransaction<T>(fn: TxCallback<T>)', returnType: 'Promise<T>' },
-      ],
-      notes: 'Encapsulates parameterized queries, optimistic locking (version), and connection pooling.',
-    })
-    repoByNodeId.set(db.id, repoIfc)
+    const entityLabel = primaryTable ? pascal(singular(primaryTable.name)) : 'Record'
+
+    const repoCls = isSearchStore
+      ? addClass({
+          name: `${pascal(nodeName(db).split('·')[0])}Repository`,
+          stereotype: 'repository',
+          pattern: 'Search Index Adapter',
+          module: 'Repositories & Stores',
+          ownerNodeId: db.id,
+          attributes: [
+            { visibility: '-', name: 'indexName', type: 'string' },
+            { visibility: '-', name: 'searchClient', type: 'SearchClient' },
+          ],
+          methods: [
+            { visibility: '+', signature: 'search(query: string, filters: SearchFilters, cursor?: string)', returnType: 'Promise<SearchPage>' },
+            { visibility: '+', signature: 'indexDocument(docId: string, doc: IndexDocument)', returnType: 'Promise<void>' },
+            { visibility: '+', signature: 'deleteDocument(docId: string)', returnType: 'Promise<void>' },
+            { visibility: '+', signature: 'suggest(prefix: string, limit: number)', returnType: 'Promise<string[]>' },
+          ],
+          notes: 'Derived, rebuildable discovery index updated asynchronously from domain events; not a transactional source of truth.',
+        })
+      : isOlapStore
+        ? addClass({
+            name: `${pascal(nodeName(db).split('·')[0])}Repository`,
+            stereotype: 'repository',
+            pattern: 'Analytical Warehouse Adapter',
+            module: 'Repositories & Stores',
+            ownerNodeId: db.id,
+            attributes: [
+              { visibility: '-', name: 'olapClient', type: 'OlapClient' },
+              { visibility: '-', name: 'batchSize', type: 'number' },
+            ],
+            methods: [
+              { visibility: '+', signature: 'ingestBatch(events: AnalyticsEvent[])', returnType: 'Promise<void>' },
+              { visibility: '+', signature: 'queryTimeSeries(metric: string, range: DateRange)', returnType: 'Promise<MetricPoint[]>' },
+              { visibility: '+', signature: 'getSummary(entityId: UUID)', returnType: 'Promise<AnalyticsSummary>' },
+            ],
+            notes: 'Append-oriented derived aggregates kept separate from OLTP booking and payment workloads.',
+          })
+        : addClass({
+            name: `${pascal(nodeName(db).split('·')[0])}Repository`,
+            stereotype: 'repository',
+            pattern: 'Repository',
+            module: 'Repositories & Stores',
+            ownerNodeId: db.id,
+            attributes: [
+              { visibility: '-', name: 'pool', type: 'DbConnectionPool' },
+              { visibility: '-', name: 'readReplicaPool', type: 'DbConnectionPool' },
+            ],
+            methods: [
+              { visibility: '+', signature: `findById(id: UUID)`, returnType: `Promise<${entityLabel} | null>` },
+              { visibility: '+', signature: `save(entity: ${entityLabel})`, returnType: `Promise<${entityLabel}>` },
+              { visibility: '+', signature: 'withTransaction<T>(fn: TxCallback<T>)', returnType: 'Promise<T>' },
+            ],
+            notes: 'Encapsulates parameterized queries, optimistic locking / unique constraints, and connection pooling.',
+          })
+    repoByNodeId.set(db.id, repoCls)
   }
 
-  // 6. Services / Workers (capped cleanly at top 8 services so canvas stays readable)
+  // 6. Services / Workers (include up to 14 domain services so no key capability is dropped)
   const serviceNodes = nodes
     .filter(n => ['vm', 'worker'].includes(kindOf.get(n.id)!))
-    .slice(0, 8)
+    .slice(0, 14)
   const serviceClassByNodeId = new Map<string, LldClass>()
 
   for (const svc of serviceNodes) {
@@ -367,39 +415,39 @@ export function buildLldModel(
 
     const svcApis = schema.apis.find(a => a.service === svc.id)
     const svcMethods: LldMethod[] = []
+    const seenMethodNames = new Set<string>()
+    const pushMethod = (methodName: string, params: string, returnType: string, visibility: '+' | '-' | '#' = '+') => {
+      if (seenMethodNames.has(methodName)) return
+      seenMethodNames.add(methodName)
+      svcMethods.push({ visibility, signature: `${methodName}(${params})`, returnType })
+    }
     if (svcApis && svcApis.endpoints.length) {
-      for (const ep of svcApis.endpoints.slice(0, 4)) {
-        const seg = ep.path.split('/').filter(p => p && !p.startsWith(':') && !p.startsWith('{') && !/^v\d+$/i.test(p)).pop() ?? 'resource'
+      for (const ep of svcApis.endpoints.slice(0, 5)) {
+        const parts = ep.path.split('/').filter(p => p && !/^v\d+$/i.test(p))
+        const namedParts = parts.filter(p => !p.startsWith(':') && !p.startsWith('{'))
         const verb = ep.method === 'GET' ? 'get' : ep.method === 'POST' ? 'create' : ep.method === 'DELETE' ? 'delete' : 'update'
-        svcMethods.push({
-          visibility: '+',
-          signature: `${verb}${pascal(seg)}(req: ${pascal(seg)}Request)`,
-          returnType: `Promise<${pascal(seg)}Response>`,
-        })
+        const resource = namedParts.length >= 2 && (parts.some(p => p.startsWith('{')) || namedParts.length > 1)
+          ? namedParts.slice(-2).map(pascal).join('')
+          : pascal(namedParts[namedParts.length - 1] ?? 'resource')
+        const rawAction = namedParts[namedParts.length - 1]?.toLowerCase() ?? 'resource'
+        const methodName = /^(publish|cancel|verify|refund|logout|refresh|login|check)$/.test(rawAction)
+          ? `${rawAction}${namedParts.length > 1 ? pascal(namedParts[namedParts.length - 2].replace(/s$/, '')) : ''}`
+          : `${verb}${resource}`
+        pushMethod(methodName, `req: ${pascal(resource)}Request`, `Promise<${pascal(resource)}Response>`)
       }
     } else {
       const produced = schema.events.filter(e => e.producers.includes(svc.id))
       const consumed = schema.events.filter(e => e.consumers.includes(svc.id))
       for (const ev of produced.slice(0, 2)) {
-        svcMethods.push({
-          visibility: '+',
-          signature: `handle${pascal(ev.name.replace(/Event$/, ''))}(cmd: Command)`,
-          returnType: 'Promise<void>',
-        })
+        pushMethod(`handle${pascal(ev.name.replace(/Event$/, ''))}`, 'cmd: Command', 'Promise<void>')
       }
       for (const ev of consumed.slice(0, 2)) {
-        svcMethods.push({
-          visibility: '+',
-          signature: `on${pascal(ev.name)}(evt: ${ev.name})`,
-          returnType: 'Promise<void>',
-        })
+        pushMethod(`on${pascal(ev.name)}`, `evt: ${ev.name}`, 'Promise<void>')
       }
     }
     if (!svcMethods.length) {
-      svcMethods.push(
-        { visibility: '+', signature: 'execute(cmd: ServiceCommand)', returnType: 'Promise<Result>' },
-        { visibility: '-', signature: 'validateInput(cmd: ServiceCommand)', returnType: 'void' },
-      )
+      pushMethod('execute', 'cmd: ServiceCommand', 'Promise<Result>')
+      pushMethod('validateInput', 'cmd: ServiceCommand', 'void', '-')
     }
 
     const attrs: LldAttribute[] = []
@@ -461,13 +509,13 @@ export function buildLldModel(
     }
   }
 
-  // 7. Domain Entities & Status Enums (from schema tables + IR domain_entities)
-  const candidateTables = schema.tables.filter(t => !/_outbox$|_records$/i.test(t.name)).slice(0, 6)
+  // 7. Domain Entities & Status Enums (retain full domain model up to 16 tables)
+  const candidateTables = schema.tables.filter(t => !/_outbox$|_records$/i.test(t.name)).slice(0, 16)
   const entityMap = new Map<string, LldClass>()
-  let statusEnumAdded = false
+  const addedEnums = new Set<string>()
 
   for (const table of candidateTables) {
-    const entityName = pascal(table.name.replace(/s$/, ''))
+    const entityName = pascal(singular(table.name))
     const attrs: LldAttribute[] = table.columns.slice(0, 7).map(c => ({
       visibility: '-',
       name: camel(c.name),
@@ -476,21 +524,22 @@ export function buildLldModel(
     const methods: LldMethod[] = [
       { visibility: '+', signature: 'validate()', returnType: 'boolean' },
     ]
-    const statusCol = table.columns.find(c => c.options?.length)
-    if (statusCol && !statusEnumAdded) {
-      statusEnumAdded = true
+    const statusCol = table.columns.find(c => c.options?.length && /status|result|state/i.test(c.name))
+    const emitEnum = statusCol && (addedEnums.size < 3 || /booking|payment|seat_hold|order|deliver|dispute/i.test(table.name))
+    if (statusCol && emitEnum && !addedEnums.has(`${entityName}Status`)) {
+      addedEnums.add(`${entityName}Status`)
       const enumCls = addClass({
         name: `${entityName}Status`,
         stereotype: 'enum',
         pattern: 'State Enumeration',
         module: 'Domain Entities & Enums',
-        attributes: (statusCol.options ?? ['ACTIVE', 'ARCHIVED']).slice(0, 6).map(v => ({
+        attributes: (statusCol.options ?? ['ACTIVE', 'ARCHIVED']).slice(0, 8).map(v => ({
           visibility: '+',
           name: v.toUpperCase().replace(/[^A-Z0-9]+/g, '_'),
           type: 'enum',
         })),
         methods: [],
-        notes: 'Enforces valid lifecycle states for domain transitions.',
+        notes: 'Enforces explicit lifecycle states and legal domain transitions.',
       })
       methods.push({ visibility: '+', signature: `transitionTo(next: ${enumCls.name})`, returnType: 'void' })
     }
@@ -508,6 +557,15 @@ export function buildLldModel(
     entityMap.set(table.name, entityCls)
     const ownerSvc = serviceClassByNodeId.get(table.owner)
     if (ownerSvc) addRel(ownerSvc.id, entityCls.id, 'composition', 'owns')
+  }
+
+  // Wire foreign-key relationships directly between domain entities so the UML model reflects the real ER graph.
+  for (const rel of schema.relations) {
+    const fromEnt = entityMap.get(rel.from)
+    const toEnt = entityMap.get(rel.to)
+    if (fromEnt && toEnt && fromEnt.id !== toEnt.id) {
+      addRel(toEnt.id, fromEnt.id, rel.from.includes('item') || rel.from.includes('scan') || rel.from.includes('section') ? 'composition' : 'association', 'has')
+    }
   }
 
   // Fallback to IR domain_entities if no blueprint tables matched
@@ -531,8 +589,41 @@ export function buildLldModel(
     }
   }
 
-  // Add domain-specific pattern classes (awesome-low-level-design style)
-  if (/\b(seatflow|ticket(s|ing)?|event booking|seat hold|seat reservation|venue)\b/i.test(fullText) && !seenNames.has('SeatHoldLockStrategy')) {
+  // Add domain-specific pattern classes (checked with strict priority so unrelated domains never leak)
+  const isFoodDomain = /\b(foodfleet|food\s+delivery|restaurant|delivery\s+partner|swiggy|doordash|ubereats|zomato)\b/i.test(fullText)
+  const isTicketingDomain = !isFoodDomain && /\b(seatflow|ticket(?:s|ing)?|event\s+booking|seat\s+hold|seat\s+reservation|venue)\b/i.test(fullText)
+  const isVideoDomain = !isFoodDomain && !isTicketingDomain && /\b(youtube|netflix|video\s+streaming|video\s+platform|transcod\w*|hls|mpeg[- ]?dash)\b/i.test(fullText)
+  const isDatingDomain = !isFoodDomain && !isTicketingDomain && !isVideoDomain && /\b(dating|tinder|swipe|matchmaking)\b/i.test(fullText)
+
+  if (isFoodDomain && !seenNames.has('DeliveryClaimLockStrategy')) {
+    const claimStrategy = addClass({
+      name: 'DeliveryClaimLockStrategy',
+      stereotype: 'interface',
+      pattern: 'Strategy / Atomic Claim',
+      module: 'Interfaces & Strategies',
+      attributes: [],
+      methods: [
+        { visibility: '+', signature: 'claimOrderAtomic(orderId: UUID, partnerId: UUID)', returnType: 'Promise<DeliveryClaimResult>' },
+        { visibility: '+', signature: 'findNearbyPartners(lat: number, lng: number, radiusKm: number)', returnType: 'Promise<PartnerCandidate[]>' },
+      ],
+      notes: 'Redis Geo narrows nearby online couriers; PostgreSQL unique active order_id claim prevents two partners accepting the same order.',
+    })
+    const orderGuard = addClass({
+      name: 'OrderIdempotencyGuard',
+      stereotype: 'service',
+      pattern: 'Idempotency Key / Transactional Outbox',
+      module: 'Core Services',
+      attributes: [{ visibility: '-', name: 'ttlSeconds', type: 'number' }],
+      methods: [{ visibility: '+', signature: 'acquireOrReplay(idempotencyKey: string)', returnType: 'Promise<OrderResult | null>' }],
+      notes: 'Prevents duplicate food orders and double charges across network retries and payment webhooks.',
+    })
+    const dispatchSvc = [...serviceClassByNodeId.values()].find(c => /dispatch|delivery.?assign/i.test(c.name))
+    const orderSvc = [...serviceClassByNodeId.values()].find(c => /order/i.test(c.name))
+    if (dispatchSvc) addRel(dispatchSvc.id, claimStrategy.id, 'association', 'assigns via')
+    if (orderSvc) addRel(orderSvc.id, orderGuard.id, 'association', 'guards writes')
+    addPattern('Atomic Delivery Claim', `${claimStrategy.name}`, 'Guarantees at most one delivery partner can claim an order concurrently.')
+    addPattern('Idempotency Key + Outbox', `${orderGuard.name}`, 'Prevents duplicate orders and coordinates restaurant acceptance + refunds.')
+  } else if (isTicketingDomain && !seenNames.has('SeatHoldLockStrategy')) {
     const holdStrategy = addClass({
       name: 'SeatHoldLockStrategy',
       stereotype: 'interface',
@@ -561,7 +652,7 @@ export function buildLldModel(
     }
     addPattern('Atomic Seat Hold + Unique Constraint', `${holdStrategy.name}`, 'Prevents concurrent double booking under peak on-sale contention.')
     addPattern('Idempotency Key + Outbox', `${bookingGuard.name}`, 'Keeps payment webhooks, booking confirmations, and QR issuance consistent.')
-  } else if (/\b(youtube|netflix|video streaming|video platform|transcod\w*|hls|mpeg[- ]?dash)\b/i.test(fullText) && !seenNames.has('MediaPipelineFactory')) {
+  } else if (isVideoDomain && !seenNames.has('MediaPipelineFactory')) {
     const factory = addClass({
       name: 'MediaPipelineFactory',
       stereotype: 'strategy',
@@ -574,7 +665,7 @@ export function buildLldModel(
     const workerSvc = [...serviceClassByNodeId.values()].find(c => /transcod|worker|packag/i.test(c.name))
     if (workerSvc) addRel(workerSvc.id, factory.id, 'association', 'uses')
     addPattern('Factory Method', `${factory.name}`, 'Selects codec and bitrate rendition pipeline cleanly.')
-  } else if (/payment|checkout|order|wallet|ledger/i.test(fullText) && !seenNames.has('IdempotencyGuard')) {
+  } else if (/payment|checkout|order|wallet|ledger/i.test(fullText) && !isFoodDomain && !isTicketingDomain && !seenNames.has('IdempotencyGuard')) {
     const guard = addClass({
       name: 'IdempotencyGuard',
       stereotype: 'service',
@@ -587,7 +678,7 @@ export function buildLldModel(
     const firstSvc = [...serviceClassByNodeId.values()][0]
     if (firstSvc) addRel(firstSvc.id, guard.id, 'association', 'guards writes')
     addPattern('Idempotency Key', `${guard.name}`, 'Guarantees exactly-once financial side effects.')
-  } else if (/dating|tinder|match|geo|uber/i.test(fullText) && !seenNames.has('MatchingStrategy')) {
+  } else if (isDatingDomain && !seenNames.has('MatchingStrategy')) {
     const strat = addClass({
       name: 'MatchingStrategy',
       stereotype: 'interface',

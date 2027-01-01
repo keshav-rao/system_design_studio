@@ -69,7 +69,7 @@ test('SeatFlow schema, LLD, operation flows, and workflows stay 100% in event_ti
 
   // Required SeatFlow tables
   const tableNames = new Set(schema.tables.map(t => t.name))
-  for (const required of ['events', 'venues', 'seats', 'seat_holds', 'bookings', 'booking_items', 'payments', 'tickets', 'refunds']) {
+  for (const required of ['organizers', 'events', 'venues', 'venue_sections', 'seats', 'seat_holds', 'bookings', 'booking_items', 'payments', 'tickets', 'ticket_scans', 'refunds']) {
     assert.ok(tableNames.has(required), `Missing required table ${required}`)
   }
 
@@ -80,11 +80,38 @@ test('SeatFlow schema, LLD, operation flows, and workflows stay 100% in event_ti
   assert.ok(fileStore?.rows.some(([k]) => k.includes('events/')))
   assert.ok(!fileStore?.rows.some(([k]) => k.includes('vod/')))
 
-  // LLD contains concurrency/idempotency ticketing patterns
+  // LLD contains full domain entities and concurrency/idempotency ticketing patterns
   const classNames = new Set(lld.classes.map(c => c.name))
   assert.ok(classNames.has('SeatHoldLockStrategy'))
   assert.ok(classNames.has('BookingIdempotencyGuard'))
   assert.ok(!classNames.has('MediaPipelineFactory'))
+  for (const entity of ['Organizer', 'Event', 'Venue', 'VenueSection', 'Seat', 'SeatHold', 'Booking', 'BookingItem', 'Payment', 'Ticket', 'TicketScan', 'Refund']) {
+    assert.ok(classNames.has(entity), `Missing required UML entity ${entity}`)
+  }
+
+  // BookingStatus lifecycle enum must include saga states
+  const bookingStatus = lld.classes.find(c => c.name === 'BookingStatus')
+  assert.ok(bookingStatus, 'Missing BookingStatus enum')
+  const states = new Set(bookingStatus.attributes.map(a => a.name))
+  for (const s of ['PENDING', 'SEAT_HELD', 'PAYMENT_PENDING', 'CONFIRMED', 'FAILED', 'EXPIRED']) {
+    assert.ok(states.has(s), `Missing BookingStatus state ${s}`)
+  }
+
+  // LLD must have ZERO duplicate method names, ZERO getProducts leakage, and NO EventManagementService.getSeats
+  for (const cls of lld.classes) {
+    const names = cls.methods.map(m => m.signature.split('(')[0])
+    assert.equal(new Set(names).size, names.length, `Duplicate methods on ${cls.name}: ${names.join(', ')}`)
+    assert.ok(!names.some(n => /product/i.test(n)), `E-commerce product method leaked into ${cls.name}`)
+  }
+  const eventSvc = lld.classes.find(c => c.name === 'EventManagementService')
+  assert.ok(eventSvc, 'Missing EventManagementService')
+  assert.ok(!eventSvc.methods.some(m => /seat/i.test(m.signature)), 'EventManagementService should not own getSeats()')
+
+  // Search Index repository must have search-specific methods, not SQL CRUD
+  const searchRepo = lld.classes.find(c => /searchindex/i.test(c.name) && c.stereotype === 'repository')
+  assert.ok(searchRepo, 'Missing SearchIndexRepository')
+  assert.ok(searchRepo.methods.some(m => m.signature.startsWith('search(')), 'SearchIndexRepository must expose search()')
+  assert.ok(!searchRepo.methods.some(m => m.signature.startsWith('withTransaction')), 'SearchIndexRepository must not expose SQL withTransaction()')
 
   // Operation flows include seat booking and QR verification
   const opIds = new Set(opFlows.map(f => f.id))

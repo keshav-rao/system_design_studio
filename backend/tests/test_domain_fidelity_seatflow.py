@@ -221,3 +221,45 @@ def test_validator_flags_mixed_domain_contamination() -> None:
     check = evaluate_domain_consistency(doc, fp)
     assert not check.passed
     assert "video transcoding" in check.forbidden_hits
+
+
+@pytest.mark.asyncio
+async def test_foodfleet_comparing_against_seatflow_generates_food_delivery_not_ticketing() -> None:
+    """Comparison mentions of SeatFlow and hyphenated 'Real-time' must never hijack FoodFleet."""
+    foodfleet_prompt = (
+        "Concept: A multi-vendor food delivery platform connecting customers, restaurants, "
+        "delivery partners and administrators. Think of Swiggy or DoorDash.\n"
+        "- Real-time location tracking.\n"
+        "- Manage menus, accept orders and update preparation status.\n"
+        "- Find nearby delivery requests and proof of delivery.\n"
+        "FoodFleet tests architecture capabilities that SeatFlow does not fully exercise.\n"
+        "Generate without importing concepts from SeatFlow."
+    )
+    fp = extract_domain_fingerprint(foodfleet_prompt)
+    assert fp.domain == "food_delivery"
+
+    graph = ArchitecturePlannerGraph(
+        llm_adapter=MockLLMAdapter(),
+        validator_service=ValidatorService(),
+    )
+    state = await graph.plan(
+        app_description=foodfleet_prompt,
+        requirements=DesignRequirements(
+            expected_users=250000,
+            expected_qps=5000,
+            availability_target=99.9,
+            data_durability_required=True,
+            regions=1,
+        ),
+        catalog_context=_catalog_context(),
+    )
+
+    assert state["domain_gate_passed"] is True
+    assert state["domain_fingerprint"]["domain"] == "food_delivery"
+    proposal = state["proposal"]
+    assert proposal is not None
+    assert "FoodFleet" in proposal["title"]
+    assert "Real — time" not in proposal["title"]
+    assert "seat hold" not in json.dumps(proposal).lower()
+    assert "qr-code ticket" not in json.dumps(proposal).lower()
+

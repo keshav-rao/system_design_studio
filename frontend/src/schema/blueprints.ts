@@ -82,7 +82,7 @@ export const BLUEPRINTS: Blueprint[] = [
     produces: { CommentCreated: 'comment_id id, video_id id, author_user_id id, parent_comment_id id null', LikeCreated: 'video_id id, user_id id, kind str' },
   },
   {
-    id: 'search', context: 'Search', owner: /search service|search api/, tables: {},
+    id: 'search', context: 'Search', owner: /search service|search api|search\s*&\s*discovery/, tables: {},
     apis: ['GET /v1/search | q, type, cursor | items, next_cursor', 'GET /v1/search/suggest | q | suggestions'],
   },
   {
@@ -110,7 +110,7 @@ export const BLUEPRINTS: Blueprint[] = [
     apis: ['GET /v1/profiles/me | - | profile', 'PUT /v1/profiles/me | display_name, bio, preferences | profile', 'POST /v1/profiles/me/photos | content_type | photo_id, signed_url'],
   },
   {
-    id: 'discovery', context: 'Discovery', owner: /discovery/, tables: {},
+    id: 'discovery', context: 'Discovery', owner: /^(?!.*search)\s*.*discovery\s+service\b/, topic: /dating|tinder/, tables: {},
     apis: ['GET /v1/candidates | cursor, limit | profiles, next_cursor'],
     cache: ['candidates:{profile_id} | profile_id list | 10 min | Prefetched deck', 'seen:{profile_id} | profile_id set | 30 d | Avoids repeats'],
   },
@@ -144,7 +144,62 @@ export const BLUEPRINTS: Blueprint[] = [
     apis: ['GET /v1/subscriptions/me | - | subscription', 'POST /v1/subscriptions | plan_code, Idempotency-Key | checkout_url'],
   },
   {
-    id: 'catalog', context: 'Product Catalog', owner: /product|catalog service|product inventory|stock service/, topic: /e-?comm|shop|store|marketplace|retail/,
+    id: 'users', context: 'Users & Addresses', owner: /\buser\s+service\b/, topic: /foodfleet|food delivery/,
+    tables: {
+      user_profiles: 'id id pk, account_id >accounts uq, full_name str, phone str null, created_at ts',
+      addresses: 'id id pk, account_id >accounts ix, label str, street text, city str, latitude float, longitude float',
+    },
+    apis: ['GET /v1/users/me | - | profile', 'PATCH /v1/users/me | full_name, phone | profile', 'POST /v1/users/me/addresses | label, street, lat, lng | address'],
+  },
+  {
+    id: 'restaurants', context: 'Restaurants', owner: /\brestaurant\b(?!.*menu)/, topic: /foodfleet|food delivery|swiggy|doordash|ubereats|zomato/,
+    tables: {
+      restaurants: 'id id pk, owner_account_id >accounts ix, name str, cuisine str, latitude float, longitude float, status (open|closed|suspended) ix, created_at ts',
+    },
+    apis: ['GET /v1/restaurants | lat, lng, q, cursor | items, next_cursor', 'PATCH /v1/restaurants/{id} | name, hours, status | restaurant'],
+    produces: { RestaurantUpdated: 'restaurant_id id, status str' },
+  },
+  {
+    id: 'menus', context: 'Menus', owner: /\bmenu\b/, topic: /foodfleet|food delivery|swiggy|doordash|ubereats|zomato/,
+    tables: {
+      menu_items: 'id id pk, restaurant_id >restaurants ix, name str, category str, price money, currency str, available bool ix, updated_at ts',
+    },
+    apis: ['GET /v1/restaurants/{id}/menu | - | items', 'POST /v1/restaurants/{id}/menu-items | name, price, category | menu_item', 'PATCH /v1/menu-items/{id} | price, available | menu_item'],
+    cache: ['restaurant:{id}:menu | menu_item list | 5 min | Hot menu cache'],
+  },
+  {
+    id: 'carts', context: 'Carts', owner: /\bcart\b/, topic: /foodfleet|food delivery|e-?comm/,
+    tables: {
+      carts: 'id id pk, customer_id >accounts uq, restaurant_id >restaurants null ix, items json, coupon_code str null, updated_at ts',
+    },
+    apis: ['GET /v1/cart | - | cart', 'POST /v1/cart/items | item_id, quantity | cart', 'POST /v1/cart/coupons | coupon_code | cart, discount'],
+    cache: ['cart:{customer_id} | items, coupon_code | 7 d | Active working cart'],
+  },
+  {
+    id: 'delivery', context: 'Delivery & Tracking', owner: /delivery|dispatch|tracking/, topic: /foodfleet|food delivery|delivery partner|proof of delivery/,
+    tables: {
+      delivery_partners: 'id id pk, account_id >accounts uq, vehicle_type str, online bool ix, latitude float, longitude float, updated_at ts',
+      deliveries: 'id id pk, order_id >orders uq, partner_id >delivery_partners null ix, status (pending|assigned|picked_up|delivered|cancelled) ix, pod_image_key str null, assigned_at ts null, delivered_at ts null',
+    },
+    apis: ['POST /v1/deliveries/{id}/claim | partner_id | delivery', 'POST /v1/tracking/location | delivery_id, lat, lng | 202 Accepted'],
+    produces: { DeliveryAssigned: 'delivery_id id, order_id id, partner_id id', OrderDelivered: 'delivery_id id, order_id id, delivered_at ts' },
+  },
+  {
+    id: 'reviews', context: 'Reviews & Ratings', owner: /\breview|\brating/, topic: /foodfleet|food delivery/,
+    tables: {
+      reviews: 'id id pk, order_id >orders uq, author_account_id >accounts ix, rating int, comment text null, created_at ts',
+    },
+    apis: ['POST /v1/orders/{id}/review | rating, comment | review', 'GET /v1/restaurants/{id}/reviews | cursor | items, next_cursor'],
+  },
+  {
+    id: 'disputes', context: 'Admin & Disputes', owner: /\bdispute|\badmin\b/, topic: /foodfleet|food delivery/,
+    tables: {
+      disputes: 'id id pk, order_id >orders ix, reason text, status (open|investigating|resolved|refunded) ix, resolution text null, created_at ts',
+    },
+    apis: ['GET /v1/admin/disputes | status, cursor | items, next_cursor', 'POST /v1/admin/disputes/{id}/resolve | resolution, refund | dispute', 'POST /v1/admin/restaurants/{id}/moderate | action, reason | restaurant'],
+  },
+  {
+    id: 'catalog', context: 'Product Catalog', owner: /\bproduct\b|catalog service|\bsku\b|product.?inventory/, topic: /e-?comm|shop|store|marketplace|retail/,
     tables: {
       products: 'id id pk, sku str uq, name str, description text null, price money, currency str, status (draft|active|archived) ix, updated_at ts',
       inventory: 'product_id >products pk, warehouse str pk, on_hand int, reserved int, version int',
@@ -153,49 +208,49 @@ export const BLUEPRINTS: Blueprint[] = [
     cache: ['product:{product_id} | name, price, status | 5 min | Cache-aside'],
   },
   {
-    id: 'orders', context: 'Orders', owner: /\border|checkout|cart/, topic: /e-?comm|shop|store|marketplace|\border/,
+    id: 'orders', context: 'Orders', owner: /\border\s+service\b|\borders\b|checkout/, topic: /e-?comm|shop|store|marketplace|\border|foodfleet|food delivery/,
     tables: {
-      orders: 'id id pk, account_id >accounts ix, status (pending|paid|shipped|cancelled) ix, total money, currency str, idempotency_key str uq, created_at ts',
-      order_items: 'order_id >orders pk, product_id >products pk, quantity int, unit_price money',
+      orders: 'id id pk, account_id >accounts ix, status (pending|paid|accepted|preparing|picked_up|delivered|cancelled) ix, total money, currency str, idempotency_key str uq, created_at ts',
+      order_items: 'order_id >orders pk, item_id id pk, quantity int, unit_price money',
     },
-    apis: ['POST /v1/orders | items, address, Idempotency-Key | order', 'GET /v1/orders/{id} | - | order'],
+    apis: ['POST /v1/orders | items, address, Idempotency-Key | order', 'GET /v1/orders/{id} | - | order', 'POST /v1/orders/{id}/cancel | reason | order, refund_status'],
     produces: { OrderPlaced: 'order_id id, account_id id, total money, currency str' },
-    cache: ['cart:{account_id} | product_id, quantity | 7 d | Working cart'],
   },
   {
     id: 'event_catalog', context: 'Events & Organizers', owner: /event management|event service|organizer/, topic: /seatflow|ticketing|ticket booking|event booking/,
     tables: {
-      organizers: 'id id pk, account_id >accounts uq, organization_name str, payout_account_ref str null, verified bool, created_at ts',
+      organizers: 'id id pk, account_id >accounts uq, display_name str, payout_ref str null, status (active|suspended), created_at ts',
       events: 'id id pk, organizer_id >organizers ix, venue_id >venues ix, title str, category str, starts_at ts ix, status (draft|published|sold_out|cancelled) ix, created_at ts',
     },
-    apis: ['GET /v1/events | city, category, date, cursor | items, next_cursor', 'GET /v1/events/{id} | - | event, pricing_tiers', 'POST /v1/events | title, venue_id, starts_at, categories | event', 'PATCH /v1/events/{id} | title, starts_at, status | event'],
+    apis: ['GET /v1/events | city, category, date, cursor | items, next_cursor', 'POST /v1/events | title, venue_id, starts_at, categories | event', 'POST /v1/events/{id}/publish | - | event'],
     produces: { EventPublished: 'event_id id, venue_id id, title str, starts_at ts' },
+    cache: ['event:{event_id}:meta | title, venue_id, starts_at, status | 5 min | Read-through event metadata'],
   },
   {
-    id: 'venues_seats', context: 'Venues & Seat Inventory', owner: /venue|seat inventory|seating/, topic: /seatflow|ticketing|ticket booking|event booking|venue/,
+    id: 'venue_inventory', context: 'Venues & Seats', owner: /venue|seat inventory/, topic: /seatflow|ticketing|ticket booking|venue/,
     tables: {
       venues: 'id id pk, name str, city str, capacity int, seating_map_key str null, created_at ts',
       venue_sections: 'id id pk, venue_id >venues ix, name str, price_tier str, base_price money',
       seats: 'id id pk, venue_id >venues ix, section_id >venue_sections ix, row_label str, seat_number str, status (active|blocked)',
     },
-    apis: ['POST /v1/venues | name, city, capacity, sections | venue', 'GET /v1/venues/{id}/seats | - | sections, seats', 'GET /v1/events/{id}/availability | - | seat_statuses, updated_at'],
+    apis: ['GET /v1/venues/{id}/seats | - | sections, seats', 'GET /v1/events/{id}/seat-map | - | sections, seat_statuses'],
     cache: ['event:{event_id}:seats | seat_id->status map | 30 s | Live availability hint; DB authoritative'],
   },
   {
-    id: 'bookings', context: 'Bookings & Holds', owner: /booking|reservation|seat hold/, topic: /seatflow|ticketing|ticket booking|event booking|seat reservation/,
+    id: 'bookings', context: 'Bookings & Holds', owner: /booking|reservation|seat hold/, topic: /seatflow|ticketing|ticket booking|seat reservation/,
     tables: {
       seat_holds: 'id id pk, event_id >events ix, seat_id >seats ix, account_id >accounts ix, status (active|expired|converted|released) ix, expires_at ts ix',
       bookings: 'id id pk, account_id >accounts ix, event_id >events ix, status (pending|seat_held|payment_pending|confirmed|failed|expired|cancelled|refunded) ix, total money, currency str, idempotency_key str uq, created_at ts',
       booking_items: 'booking_id >bookings pk, seat_id >seats pk, event_id >events ix, unit_price money',
     },
-    apis: ['POST /v1/seat-holds | event_id, seat_ids, Idempotency-Key | hold_id, expires_at', 'POST /v1/bookings | hold_id, Idempotency-Key | booking', 'GET /v1/bookings/{id} | - | booking, items, status', 'POST /v1/bookings/{id}/cancel | reason | booking, refund_status'],
-    produces: { SeatHeld: 'hold_id id, event_id id, seat_ids json, expires_at ts', SeatHoldExpired: 'hold_id id, event_id id, seat_ids json', BookingConfirmed: 'booking_id id, event_id id, account_id id, total money' },
+    apis: ['POST /v1/seat-holds | event_id, seat_ids, Idempotency-Key | hold_id, expires_at', 'POST /v1/bookings | hold_id, Idempotency-Key | booking', 'POST /v1/bookings/{id}/cancel | reason | booking, refund_status'],
+    produces: { SeatHeld: 'hold_id id, event_id id, seat_ids json, expires_at ts', BookingConfirmed: 'booking_id id, event_id id, account_id id, total money' },
   },
   {
-    id: 'ticketing', context: 'Digital Tickets & Check-In', owner: /ticket|\bqr\b/, topic: /seatflow|ticketing|ticket booking|qr/,
+    id: 'ticketing', context: 'Digital Tickets', owner: /ticket|\bqr\b/, topic: /seatflow|ticketing|ticket booking|qr/,
     tables: {
       tickets: 'id id pk, booking_id >bookings ix, event_id >events ix, seat_id >seats ix, qr_token_hash str uq, status (issued|scanned|cancelled) ix, scanned_at ts null',
-      ticket_scans: 'id id pk, ticket_id >tickets ix, event_id >events ix, staff_account_id >accounts ix, gate_id str, result (accepted|duplicate|invalid), scanned_at ts ix',
+      ticket_scans: 'id id pk, ticket_id >tickets ix, gate_id str, scanned_by >accounts ix, result (admitted|duplicate_rejected|invalid) ix, scanned_at ts',
       refunds: 'id id pk, booking_id >bookings ix, payment_id >payments ix, amount money, reason text null, status (pending|completed|failed) ix, created_at ts',
     },
     apis: ['GET /v1/tickets/{id} | - | ticket, qr_code', 'POST /v1/tickets/verify | qr_token, gate_id | valid, status, seat_label'],
@@ -258,6 +313,7 @@ export const BUCKETS: [RegExp, [string, string, string][]][] = [
 ]
 
 export const INDEXES: [RegExp, string, string][] = [
+  [/restaurant|menu|geo.*menu/, 'restaurants', 'restaurant_id keyword, name text, cuisine keyword, location geo_point, rating float, open boolean'],
   [/event/, 'events', 'event_id keyword, title text, category keyword, city keyword, venue_name text, starts_at date, min_price float, popularity_score float'],
   [/geo/, 'profiles_geo', 'profile_id keyword, location geo_point, age integer, active_at date, interests keyword'],
   [/search|elastic|meili/, 'videos', 'video_id keyword, title text, description text, channel_id keyword, channel_title text, language keyword, published_at date, view_count long'],

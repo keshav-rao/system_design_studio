@@ -151,6 +151,9 @@ export function renderHtmlReport(opts: {
   lldSvg: string
   architectureSvg: string
   workflowSvg?: string
+  workflowSvgs?: { title: string; description?: string; svg: string }[]
+  sagaNotes?: { title: string; states: string[]; rules: [string, string][] }
+  architectureAlternatives?: { name: string; when: string; stack: string; tradeoffs: string }[]
   lldClasses: { name: string; stereotype: string; pattern: string; module: string; attributes: string[]; methods: string[]; notes: string }[]
   nodes: { label: string; slug: string; layer: string; description: string }[]
 }): string {
@@ -168,6 +171,33 @@ export function renderHtmlReport(opts: {
     <td><code>${esc(n.slug)}</code></td>
     <td>${esc(n.description || '—')}</td>
   </tr>`).join('')
+  const wfSections = opts.workflowSvgs?.length
+    ? opts.workflowSvgs.map((wf, i) => `<section>
+    <h2>0${opts.workflowSvgs!.length > 1 ? `.${i + 1}` : ''}. App Logic Workflow — ${esc(wf.title)}</h2>
+    ${wf.description ? `<p class="lead">${esc(wf.description)}</p>` : ''}
+    <div class="svg-wrap">${wf.svg}</div>
+  </section>`).join('\n')
+    : opts.workflowSvg
+      ? `<section>
+    <h2>0. App Logic Workflow</h2>
+    <div class="svg-wrap">${opts.workflowSvg}</div>
+  </section>`
+      : ''
+  const sagaSection = opts.sagaNotes ? `<section>
+    <h2>${esc(opts.sagaNotes.title)}</h2>
+    <p class="lead">Lifecycle: <code>${esc(opts.sagaNotes.states.join(' → '))}</code></p>
+    <table>
+      <thead><tr><th>Scenario / Transition Rule</th><th>Expected System Behavior</th></tr></thead>
+      <tbody>${opts.sagaNotes.rules.map(([q, a]) => `<tr><td><b>${esc(q)}</b></td><td>${esc(a)}</td></tr>`).join('')}</tbody>
+    </table>
+  </section>` : ''
+  const altSection = opts.architectureAlternatives?.length ? `<section>
+    <h2>5. Architecture Options &amp; Workload Justification</h2>
+    <table>
+      <thead><tr><th>Option</th><th>When to Use</th><th>Core Stack</th><th>Trade-offs</th></tr></thead>
+      <tbody>${opts.architectureAlternatives.map(o => `<tr><td><b>${esc(o.name)}</b></td><td>${esc(o.when)}</td><td>${esc(o.stack)}</td><td>${esc(o.tradeoffs)}</td></tr>`).join('')}</tbody>
+    </table>
+  </section>` : ''
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -182,6 +212,7 @@ export function renderHtmlReport(opts: {
   header p{margin:0;color:#475569;font-size:13px}
   section{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
   h2{margin:0 0 14px;font-size:17px;color:#0f172a}
+  .lead{margin:-6px 0 12px;color:#475569;font-size:13px}
   .svg-wrap{overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fff}
   .svg-wrap svg{max-width:100%;height:auto;display:block}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -198,10 +229,8 @@ export function renderHtmlReport(opts: {
     <h1>${esc(opts.title)}</h1>
     <p>System Design Studio Export · Design v${opts.version} · Generated ${new Date().toISOString().slice(0, 10)}</p>
   </header>
-  ${opts.workflowSvg ? `<section>
-    <h2>0. App Logic Workflow</h2>
-    <div class="svg-wrap">${opts.workflowSvg}</div>
-  </section>` : ''}
+  ${wfSections}
+  ${sagaSection}
   <section>
     <h2>1. Low-Level Design (UML Class Diagram)</h2>
     <div class="svg-wrap">${opts.lldSvg}</div>
@@ -224,6 +253,7 @@ export function renderHtmlReport(opts: {
       <tbody>${compRows}</tbody>
     </table>
   </section>
+  ${altSection}
 </main>
 </body>
 </html>`
