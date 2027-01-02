@@ -111,17 +111,34 @@ export interface InterviewResponse {
   completed: boolean
   questions: InterviewQuestion[]
   inferred_requirements: DesignRequirements
+  analyzed_known_facts?: string[]
+  analysis_mode?: string
 }
 
 export interface ProjectCreate {
   name: string
+  app_name?: string | null
   description?: string | null
+  is_public?: boolean
+  discovery_questions?: InterviewQuestion[]
+  discovery_answers?: InterviewAnswer[]
+}
+
+export interface ProjectUpdate {
+  name?: string
+  app_name?: string | null
+  description?: string | null
+  is_public?: boolean
+  discovery_questions?: InterviewQuestion[]
+  discovery_answers?: InterviewAnswer[]
 }
 
 export interface ProjectResponse {
   id: string
   name: string
+  app_name?: string | null
   description?: string | null
+  is_public?: boolean
   created_at: string
   updated_at: string
   status?: 'interviewing' | 'planning' | 'designed'
@@ -131,14 +148,29 @@ export interface ProjectResponse {
   owner_username?: string | null
   access_role?: 'owner' | 'editor' | 'viewer'
   shared_with_count?: number
+  discovery_questions?: InterviewQuestion[]
+  discovery_answers?: InterviewAnswer[]
 }
 
 export interface AuthProvidersResponse {
   google: boolean
   github: boolean
   magic_link: boolean
+  password?: boolean
   dev_bypass: boolean
   auth_required: boolean
+}
+
+export interface SignupRequest {
+  email: string
+  username: string
+  password: string
+  display_name?: string | null
+}
+
+export interface LoginRequest {
+  identifier: string
+  password: string
 }
 
 export interface UserResponse {

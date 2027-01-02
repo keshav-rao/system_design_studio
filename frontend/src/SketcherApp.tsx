@@ -7,7 +7,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import {
   ArrowRight, Bot, Coins, Boxes, Check, Table2, Undo2, Redo2, ChevronDown,
-  CircleHelp, Cloud, Download, FileCode, FileImage, FileJson, FolderOpen, LogOut, Save,
+  CircleHelp, Cloud, Download, FileCode, FileImage, FileJson, FolderOpen, Globe, Lock, LogOut, Save,
   LayoutTemplate, LoaderCircle, Menu, Minus,
   MousePointer2, Plus, Search, Send, Share2, Sparkles,
   SquareDashedMousePointer, Upload, User, WandSparkles, X,
@@ -42,13 +42,11 @@ import { renderLldDiagram } from './lld/lldSvg'
 import type { WorkflowModel } from './workflow/workflowModel'
 import { renderWorkflowDiagram } from './workflow/workflowSvg'
 
-type Page = 'home'|'canvas'|'library'|'projects'|'discover'|'results'
-const PAGES: Page[] = ['canvas','library','projects','discover','results']
-const pageOf = (): Page => PAGES.find(p=>p===window.location.pathname.split('/')[1]) ?? 'home'
-const resultsProjectIdOf = (): string | null => {
-  const parts = window.location.pathname.split('/').filter(Boolean)
-  return parts[0] === 'results' && parts[1] ? parts[1] : null
-}
+import { buildProjectRoute, parseRoute, type AppPage } from './routing'
+
+type Page = AppPage
+const initialRouteOf = () => parseRoute(window.location.pathname)
+const pageOf = (): Page => initialRouteOf().page
 const STORE = 'system-design-studio'
 type PaletteItem = { slug: string; name: string; category: string; description: string; color: string; config?: Record<string, unknown> }
 const PAGE_SIZE = 80
@@ -193,11 +191,14 @@ const edgeTypes = { routed:RoutedEdgeView }
 function SketcherWorkspace() {
   const initial=useMemo(()=>readSaved(),[])
   const [page,setPage]=useState<Page>(pageOf)
+  const [routeProjectId,setRouteProjectId]=useState<string|null>(()=>initialRouteOf().projectId)
+  const [activeProject,setActiveProject]=useState<ProjectResponse|null>(null)
   const [authUser,setAuthUser]=useState<UserResponse|null>(null)
   const [authChecked,setAuthChecked]=useState(false)
-  const [authModalOpen,setAuthModalOpen]=useState(false)
+  const [authNext,setAuthNext]=useState<Page>('discover')
   const [shareOpen,setShareOpen]=useState(false)
   useEffect(()=>{api.getMe().then(u=>{setAuthUser(u);setAuthChecked(true)},()=>{setAuthUser(null);setAuthChecked(true)})},[])
+  const [canvasReadOnly,setCanvasReadOnly]=useState(false)
   const [generatedDesign,setGeneratedDesign]=useState<DesignVersionResponse|null>(()=>readSavedDesign())
   const [diagram,setDiagram]=useState<Diagram>(initial ?? blankDiagram())
   const [catalog,setCatalog]=useState<PaletteItem[]>(FALLBACK)
@@ -320,22 +321,81 @@ function SketcherWorkspace() {
   useEffect(()=>{const fromApi=async()=>{try{const result=await api.getComponents(200); if(result.items?.length) setCatalog(result.items.map((item:ComponentItem)=>({slug:item.slug,name:item.name,category:item.category,description:item.description,color:COLORS[item.category]??COLORS.default})))}catch{/* keep editor usable offline */}}; void fromApi()},[])
   useEffect(()=>{setDiagram(d=>({...d,nodes,edges,updated:new Date().toISOString()}))},[nodes,edges])
   useEffect(()=>{try{localStorage.setItem(`${STORE}-diagram`,JSON.stringify(diagram))}catch{/* browser storage is full; Save still works */}},[diagram])
-  useEffect(()=>{const onPop=()=>{const nextPage=pageOf();setPage(nextPage);if(nextPage==='results'){const pid=resultsProjectIdOf();if(pid)void api.getLatestDesign(pid).then(d=>{setGeneratedDesign(d);try{localStorage.setItem(`${STORE}-design`,JSON.stringify(d))}catch{}},()=>undefined)}};window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop)},[])
-  // When landing directly on /results/<projectId> (or refreshing), always load THAT project from the API.
   useEffect(()=>{
-    const pid=resultsProjectIdOf()
-    if(page==='results'&&pid&&generatedDesign?.project_id!==pid){
-      void api.getLatestDesign(pid).then(d=>{
-        setGeneratedDesign(d)
-        try{localStorage.setItem(`${STORE}-design`,JSON.stringify(d))}catch{}
-      },()=>notify('Could not load this project design.'))
+    const onPop=()=>{
+      const parsed=parseRoute(window.location.pathname)
+      setPage(parsed.page)
+      setRouteProjectId(parsed.projectId)
     }
-  },[page])
-  const navigate=(to:Page,projectId?:string)=>{
+    window.addEventListener('popstate',onPop)
+    return()=>window.removeEventListener('popstate',onPop)
+  },[])
+  const navigate=(to:Page,project?:Pick<ProjectResponse,'id'|'name'|'app_name'>|null)=>{
     setPage(to)
-    const path=to==='home'?'/':to==='results'&&projectId?`/results/${projectId}`:`/${to}`
+    setRouteProjectId(project?.id??null)
+    let path='/'
+    if(to==='home')path='/'
+    else if(to==='login')path='/login'
+    else if(to==='signup')path='/signup'
+    else if(to==='library')path='/library'
+    else if(to==='projects')path='/projects'
+    else if(to==='discover')path='/discover'
+    else if(to==='questions')path=project?buildProjectRoute('questions',project):'/discover'
+    else if(to==='results')path=project?buildProjectRoute('result',project):'/projects'
+    else if(to==='canvas')path=project?buildProjectRoute('canvas',project):'/canvas'
     if(window.location.pathname!==path)window.history.pushState(null,'',path)
   }
+  const requireAuthThen=(to:Page)=>{
+    if(authChecked&&(!authUser||authUser.needs_username)){
+      setAuthNext(to)
+      navigate('login')
+      return
+    }
+    navigate(to)
+  }
+  // Hydrate direct navigation to /{project}/{app}-{id}-result
+  useEffect(()=>{
+    if(page!=='results'||!routeProjectId)return
+    if(generatedDesign?.project_id===routeProjectId&&activeProject?.id===routeProjectId)return
+    let live=true
+    void Promise.all([
+      api.getProject(routeProjectId).catch(()=>null),
+      api.getLatestDesign(routeProjectId),
+    ]).then(([proj,d])=>{
+      if(!live)return
+      if(proj)setActiveProject(proj)
+      setGeneratedDesign(d)
+      try{localStorage.setItem(`${STORE}-design`,JSON.stringify(d))}catch{}
+    },()=>notify('Could not load this project design.'))
+    return()=>{live=false}
+  },[page,routeProjectId])
+  // Hydrate direct navigation to /{project}/{app}-{id}-canvas
+  useEffect(()=>{
+    if(page!=='canvas'||!routeProjectId)return
+    if(diagram.projectId===routeProjectId&&activeProject?.id===routeProjectId)return
+    let live=true
+    void api.getProject(routeProjectId).then(async proj=>{
+      if(!live)return
+      setActiveProject(proj)
+      setCanvasReadOnly(proj.access_role==='viewer')
+      if(proj.has_canvas){
+        await openSaved(proj.id, proj)
+      } else if(proj.versions_count>0){
+        const design=await api.getLatestDesign(proj.id)
+        if(!live)return
+        await mapResponse(design,proj.name,true,proj.description??undefined)
+      }
+    },()=>notify('Could not load this canvas.'))
+    return()=>{live=false}
+  },[page,routeProjectId])
+  // When opening a protected route while signed out, route cleanly to /login
+  useEffect(()=>{
+    if(!authChecked)return
+    if((!authUser||authUser.needs_username)&&(page==='discover'||page==='projects')){
+      setAuthNext(page)
+      navigate('login')
+    }
+  },[authChecked,authUser,page])
   const toastTimer=useRef(0)
   const notify=(msg:string)=>{setToast(msg);window.clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToast(''),msg.length>40?5000:2600)}
   notifyRef.current=notify
@@ -365,6 +425,7 @@ function SketcherWorkspace() {
   const guard=(action:()=>void)=>{if(dirty)setPending(()=>action);else action()}
   const savingRef=useRef(false)
   const saveCanvas=async(asCopy=false):Promise<boolean>=>{
+    if(canvasReadOnly){notify('View-only project: only the creator can save changes.');return false}
     if(savingRef.current)return false
     const snap=current
     if(!snap.nodes.length){notify('Add a component before saving.');return false}
@@ -384,33 +445,52 @@ function SketcherWorkspace() {
       return false
     }finally{savingRef.current=false;setSaving(false)}
   }
-  const openSaved=async(id:string):Promise<boolean>=>{
-    try{const c=await api.getCanvas(id);const doc=fromDocument(c.document);const localWf=readLocalWorkflowEdits(id);const merged=Object.keys(localWf).length?{...doc.view,edits:{...(doc.view.edits??{}),...localWf}}:doc.view;await loadDiagram({name:c.name,nodes:doc.nodes,edges:doc.edges,view:merged,updated:c.updated_at,projectId:c.project_id,revision:c.revision,designVersion:c.design_version??undefined});navigate('canvas');return true}
+  const openSaved=async(id:string,knownProject?:ProjectResponse|null):Promise<boolean>=>{
+    try{
+      const [c,proj]=await Promise.all([api.getCanvas(id), knownProject?Promise.resolve(knownProject):api.getProject(id).catch(()=>null)])
+      if(proj){setActiveProject(proj);setCanvasReadOnly(proj.access_role==='viewer')}
+      const doc=fromDocument(c.document)
+      const localWf=readLocalWorkflowEdits(id)
+      const merged=Object.keys(localWf).length?{...doc.view,edits:{...(doc.view.edits??{}),...localWf}}:doc.view
+      await loadDiagram({name:c.name,nodes:doc.nodes,edges:doc.edges,view:merged,updated:c.updated_at,projectId:c.project_id,revision:c.revision,designVersion:c.design_version??undefined})
+      navigate('canvas',proj??{id:c.project_id,name:c.name})
+      return true
+    }
     catch(e){if(!(e instanceof Error&&e.message.startsWith('API 404')))throw e;return false}
   }
   /** A design's canvas: the saved one if it is as recent, otherwise the design itself. */
-  const openDesignCanvas=async(design:DesignVersionResponse)=>{
+  const openDesignCanvas=async(design:DesignVersionResponse,knownProject?:ProjectResponse|null)=>{
     try{
-      const project=await api.getProject(design.project_id)
+      const project=knownProject??await api.getProject(design.project_id)
+      setActiveProject(project)
+      setCanvasReadOnly(project.access_role==='viewer')
       const saved=project.has_canvas?await api.getCanvas(design.project_id):null
-      if(saved&&(saved.design_version??0)>=design.version_number){await openSaved(design.project_id);return}
+      if(saved&&(saved.design_version??0)>=design.version_number){await openSaved(design.project_id,project);return}
       // An older saved canvas is never overwritten by a newer design; that becomes its own project.
-      await mapResponse(design,saved?`${project.name} (version ${design.version_number})`:project.name,!saved,project.description??undefined);navigate('canvas')
+      await mapResponse(design,saved?`${project.name} (version ${design.version_number})`:project.name,!saved,project.description??undefined)
+      navigate('canvas',project)
     }catch{notify('Could not open this canvas. Check that the server is running.')}
   }
-  const showDesign=(design:DesignVersionResponse)=>{setGeneratedDesign(design);try{localStorage.setItem(`${STORE}-design`,JSON.stringify(design))}catch{/* browser storage is full */}navigate('results',design.project_id)}
-  const openProject=(p:ProjectResponse)=>{
-    if(p.id===diagram.projectId&&dirty){navigate('canvas');return} // already open with edits: keep them
-    guard(()=>{void(p.has_canvas?openSaved(p.id):api.getLatestDesign(p.id).then(openDesignCanvas)).catch(()=>notify('Could not open this project.'))})
+  const showDesign=(design:DesignVersionResponse,project?:ProjectResponse|null)=>{
+    setGeneratedDesign(design)
+    if(project)setActiveProject(project)
+    try{localStorage.setItem(`${STORE}-design`,JSON.stringify(design))}catch{/* browser storage is full */}
+    navigate('results',project??{id:design.project_id,name:design.title})
   }
-  const openProjectDesign=(p:ProjectResponse)=>{void api.getLatestDesign(p.id).then(showDesign,()=>notify('Could not open this design.'))}
+  const openProject=(p:ProjectResponse)=>{
+    if(p.id===diagram.projectId&&dirty){navigate('canvas',p);return} // already open with edits: keep them
+    guard(()=>{void(p.has_canvas?openSaved(p.id,p):api.getLatestDesign(p.id).then(d=>openDesignCanvas(d,p))).catch(()=>notify('Could not open this project.'))})
+  }
+  const openProjectDesign=(p:ProjectResponse)=>{void api.getLatestDesign(p.id).then(d=>showDesign(d,p),()=>notify('Could not open this design.'))}
   /** The canvas itself is kept, but it no longer belongs to a project, so Save creates a new one. */
   const forgetProject=(p:ProjectResponse)=>{
     setDiagram(d=>d.projectId===p.id?{...d,projectId:undefined,revision:undefined,designVersion:undefined,baseline:undefined}:d)
+    if(activeProject?.id===p.id)setActiveProject(null)
+    setCanvasReadOnly(false)
     if(generatedDesign?.project_id===p.id){setGeneratedDesign(null);localStorage.removeItem(`${STORE}-design`);localStorage.removeItem('system-sketcher-design')}
     notify(`Deleted “${p.name}”`)
   }
-  const newCanvas=()=>guard(()=>{void loadDiagram(blankDiagram());navigate('canvas')})
+  const newCanvas=()=>guard(()=>{setActiveProject(null);setCanvasReadOnly(false);void loadDiagram(blankDiagram());navigate('canvas')})
   const saveRef=useRef(saveCanvas);saveRef.current=saveCanvas
   const undoRef=useRef(undoCanvas);undoRef.current=undoCanvas
   const redoRef=useRef(redoCanvas);redoRef.current=redoCanvas
@@ -453,27 +533,62 @@ function SketcherWorkspace() {
 
   return <div className="app-shell">
     {page==='results'&&!generatedDesign&&<main className="projects-page"><div className="projects-note">Loading design…</div></main>}
-    {(authModalOpen || ((page==='discover'||page==='canvas') && authChecked)) && (!authUser || authUser.needs_username) ? (
-      <AuthGate targetLabel={page==='discover'?'generating ideas':page==='canvas'?'opening the canvas':'managing your projects'} user={authUser} onAuthenticated={u=>{setAuthUser(u);setAuthModalOpen(false)}} onBack={()=>{setAuthModalOpen(false);if(page==='discover'||page==='canvas')navigate('home')}}/>
-    ) : page==='discover' ? <DiscoveryFlow onBack={()=>navigate('home')} onGenerated={showDesign}/> : page==='results' && generatedDesign ? <ArchitectureResults design={generatedDesign} onBack={()=>navigate('discover')} onCanvas={design=>{setGeneratedDesign(design);if(design.project_id===diagram.projectId&&dirty&&(diagram.designVersion??0)>=design.version_number)navigate('canvas');else guard(()=>void openDesignCanvas(design))}}/> : page!=='canvas' ? <>
-      <header className="site-header"><button className="brand" onClick={()=>navigate('home')}><span className="brand-mark"><Cloud size={20}/></span><span>System <span className="brand-accent">Design Studio</span></span></button><nav><button className={page==='home'?'nav-active':''} onClick={()=>navigate('home')}>Home</button><button className={page==='library'?'nav-active':''} onClick={()=>navigate('library')}>Community library</button><button className={page==='projects'?'nav-active':''} onClick={()=>navigate('projects')}>My projects</button></nav><div className="header-right">{authUser?<><span className="free-chip"><User size={13}/> @{authUser.username ?? authUser.email}</span><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={()=>void api.logout().then(()=>setAuthUser(null))}><LogOut size={15}/></button></>:<button type="button" className="button button-secondary button-small" onClick={()=>setAuthModalOpen(true)}>Sign in</button>}<button className="button button-primary button-small" onClick={()=>navigate('discover')}>Start sketching <ArrowRight size={15}/></button></div></header>
-      {page==='home' ? <main className="landing"><section className="hero"><div className="hero-copy"><div className="eyebrow"><Sparkles size={14}/> ARCHITECTURE, MADE VISUAL</div><h1>Design system architecture.<br/><span>Fast.</span></h1><p>Describe your idea. Answer a few focused questions. Get an architecture you can inspect and edit.</p><div className="hero-actions"><button className="button button-primary" onClick={()=>navigate('discover')}>Start sketching <ArrowRight size={17}/></button><button className="button button-secondary" onClick={()=>navigate('library')}>See examples <LayoutTemplate size={16}/></button></div><div className="hero-proof"><span><Check size={14}/> Free forever</span><span><Check size={14}/> No sign-up</span><span><Check size={14}/> Private by default</span></div></div><div className="hero-preview"><div className="preview-toolbar"><span><i className="dot dot-red"/><i className="dot dot-yellow"/><i className="dot dot-green"/></span><span>Untitled architecture</span><span>100%</span></div><div className="preview-canvas"><div className="preview-flow"><div className="preview-node violet"><span>◉</span> CDN</div><div className="preview-link"/><div className="preview-node blue"><span>⌘</span> API Gateway</div><div className="preview-link"/><div className="preview-node green"><span>▤</span> PostgreSQL</div></div><div className="preview-flow lower"><div className="preview-node amber"><span>◈</span> Redis Cache</div><div className="preview-link"/><div className="preview-node orange"><span>◌</span> Kafka</div></div><div className="preview-minimap">SYSTEM OVERVIEW<br/><span>•••••</span></div></div></div></section>
+    {(page==='login' || page==='signup') ? (
+      <AuthGate
+        mode={page}
+        targetLabel={authNext==='projects'?'managing your projects':authNext==='canvas'?'opening the canvas':'starting discovery'}
+        user={authUser}
+        onSwitchMode={next=>navigate(next)}
+        onAuthenticated={u=>{
+          setAuthUser(u)
+          navigate(u.needs_username?'login':authNext)
+        }}
+        onBack={()=>navigate('home')}
+      />
+    ) : (page==='discover' || page==='questions') ? (
+      <DiscoveryFlow
+        initialProjectId={page==='questions'?routeProjectId:null}
+        onBack={()=>navigate('home')}
+        onQuestionsRoute={p=>{setActiveProject(p);navigate('questions',p)}}
+        onGenerated={(design,proj)=>showDesign(design,proj)}
+      />
+    ) : page==='results' && generatedDesign ? (
+      <ArchitectureResults
+        design={generatedDesign}
+        readOnly={activeProject?.id===generatedDesign.project_id && activeProject?.access_role==='viewer'}
+        onBack={proj=>{
+          const target=proj??activeProject
+          if(target?.access_role==='viewer')navigate('library')
+          else if(target)navigate('questions',target)
+          else navigate('discover')
+        }}
+        onCanvas={(design,proj)=>{
+          setGeneratedDesign(design)
+          const target=proj??activeProject
+          if(target)setActiveProject(target)
+          if(design.project_id===diagram.projectId&&dirty&&(diagram.designVersion??0)>=design.version_number)navigate('canvas',target)
+          else guard(()=>void openDesignCanvas(design,target))
+        }}
+      />
+    ) : page!=='canvas' ? <>
+      <header className="site-header"><button className="brand" onClick={()=>navigate('home')}><span className="brand-mark"><Cloud size={20}/></span><span>System <span className="brand-accent">Design Studio</span></span></button><nav><button className={page==='home'?'nav-active':''} onClick={()=>navigate('home')}>Home</button><button className={page==='library'?'nav-active':''} onClick={()=>navigate('library')}>Community library</button><button className={page==='projects'?'nav-active':''} onClick={()=>requireAuthThen('projects')}>My projects</button></nav><div className="header-right">{authUser?<><span className="free-chip"><User size={13}/> @{authUser.username ?? authUser.email}</span><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={()=>void api.logout().then(()=>{setAuthUser(null);setActiveProject(null);navigate('home')})}><LogOut size={15}/></button></>:<><button type="button" className="button button-secondary button-small" onClick={()=>{setAuthNext('home');navigate('login')}}>Log in</button><button type="button" className="button button-primary button-small" onClick={()=>{setAuthNext('discover');navigate('signup')}}>Sign up</button></>}<button className="button button-primary button-small" onClick={()=>requireAuthThen('discover')}>Start sketching <ArrowRight size={15}/></button></div></header>
+      {page==='home' ? <main className="landing"><section className="hero"><div className="hero-copy"><div className="eyebrow"><Sparkles size={14}/> ARCHITECTURE, MADE VISUAL</div><h1>Design system architecture.<br/><span>Fast.</span></h1><p>Describe your idea. Answer a few focused questions. Get an architecture you can inspect and edit.</p><div className="hero-actions"><button className="button button-primary" onClick={()=>requireAuthThen('discover')}>Start sketching <ArrowRight size={17}/></button><button className="button button-secondary" onClick={()=>navigate('library')}>See examples <LayoutTemplate size={16}/></button></div><div className="hero-proof"><span><Check size={14}/> Free forever</span><span><Check size={14}/> Senior Architect AI</span><span><Check size={14}/> Private or Public</span></div></div><div className="hero-preview"><div className="preview-toolbar"><span><i className="dot dot-red"/><i className="dot dot-yellow"/><i className="dot dot-green"/></span><span>Untitled architecture</span><span>100%</span></div><div className="preview-canvas"><div className="preview-flow"><div className="preview-node violet"><span>◉</span> CDN</div><div className="preview-link"/><div className="preview-node blue"><span>⌘</span> API Gateway</div><div className="preview-link"/><div className="preview-node green"><span>▤</span> PostgreSQL</div></div><div className="preview-flow lower"><div className="preview-node amber"><span>◈</span> Redis Cache</div><div className="preview-link"/><div className="preview-node orange"><span>◌</span> Kafka</div></div><div className="preview-minimap">SYSTEM OVERVIEW<br/><span>•••••</span></div></div></div></section>
         <section className="feature-strip"><div><Boxes/><b>5,400+ components</b><span>AWS, databases, shapes & infra</span></div><div><WandSparkles/><b>AI suggestions</b><span>Improve as you design</span></div><div><FileImage/><b>Export anywhere</b><span>PNG and editable JSON</span></div></section>
         <section className="how-section"><div className="section-kicker">A SIMPLE WORKFLOW</div><h2>From idea to architecture</h2><div className="steps"><article><span className="step-number">01</span><div className="step-icon"><Boxes/></div><h3>Drop components</h3><p>Pick from a rich library of AWS, database, and infrastructure blocks.</p></article><article><span className="step-number">02</span><div className="step-icon"><Share2/></div><h3>Connect your flow</h3><p>Draw paths from users to services, queues, and storage.</p></article><article><span className="step-number">03</span><div className="step-icon"><Sparkles/></div><h3>Refine with AI</h3><p>Get practical suggestions to make your design clearer and stronger.</p></article></div></section>
         <section className="samples-section"><div className="section-heading"><div><div className="section-kicker">SKIP THE BLANK PAGE</div><h2>Start from a sample</h2><p>Open a diagram, remix it, make it yours.</p></div><button className="text-action" onClick={()=>navigate('library')}>Browse examples <ArrowRight size={15}/></button></div><div className="sample-grid">{TEMPLATE_CARDS.map(t=><SampleCard key={t.id} item={t} onOpen={()=>loadSample(t.id)}/>)}</div></section>
-        <section className="closing-cta"><div><div className="section-kicker">YOUR NEXT GREAT SYSTEM STARTS HERE</div><h2>Ready to build?</h2><p>From whiteboard to production. Start in seconds.</p></div><button className="button button-primary" onClick={()=>navigate('canvas')}>Open canvas <ArrowRight size={16}/></button></section>
-        <Footer onNavigate={navigate}/></main> : page==='projects' ? <><MyProjects currentId={diagram.projectId} onCanvas={openProject} onDesign={openProjectDesign} onNew={newCanvas} onDeleted={forgetProject}/><Footer onNavigate={navigate}/></> : <LibraryPage onOpen={loadSample} onCanvas={()=>navigate('canvas')} onNavigate={navigate}/>}
+        <section className="closing-cta"><div><div className="section-kicker">YOUR NEXT GREAT SYSTEM STARTS HERE</div><h2>Ready to build?</h2><p>From whiteboard to production. Start in seconds.</p></div><button className="button button-primary" onClick={()=>requireAuthThen('canvas')}>Open canvas <ArrowRight size={16}/></button></section>
+        <Footer onNavigate={navigate}/></main> : page==='projects' ? <><MyProjects currentId={diagram.projectId} onCanvas={openProject} onDesign={openProjectDesign} onNew={newCanvas} onDeleted={forgetProject}/><Footer onNavigate={navigate}/></> : <LibraryPage onOpen={loadSample} onOpenPublicResult={openProjectDesign} onOpenPublicCanvas={openProject} onCanvas={()=>requireAuthThen('discover')} onNavigate={navigate}/>}
     </> : <>
-      <div className="editor-header"><button className="brand" onClick={()=>navigate('home')}><span className="brand-mark"><Cloud size={18}/></span><span>System <span className="brand-accent">Design Studio</span></span></button><span className="editor-divider"/><input className="diagram-title" value={diagram.name} onChange={e=>{recordUndo('diagram:name');setDiagram(d=>({...d,name:e.target.value}))}}/><span className={`save-state${dirty||!diagram.projectId||!diagram.revision?' unsaved':''}`} role="status"><i/> {saving?'Saving…':dirty&&diagram.revision?'Unsaved changes':diagram.revision?'Saved':'Not saved'}</span><div className="editor-actions"><button className="button button-secondary button-small" onClick={()=>navigate('projects')}><FolderOpen size={15}/> My projects</button><button className="button button-primary button-small" title="Save to My projects (Ctrl+S)" disabled={saving} onClick={()=>void saveCanvas()}><Save size={15}/> Save</button><button className="button button-secondary button-small" title={diagram.projectId?'Share project with friends by username or email':'Save project first to share'} onClick={()=>{if(!diagram.projectId){notify('Save this canvas to My projects first before sharing.');return}setShareOpen(true)}}><Share2 size={15}/> Share</button><button className="icon-button" title="Import JSON" onClick={()=>setImportOpen(true)}><Upload size={16}/></button><button className="button button-secondary button-small" title="View architecture layers, responsibilities, and key decisions" onClick={()=>void openArchitectureDetails()}><Boxes size={15}/> Details</button><button className="button button-secondary button-small" title="Package this project for Claude, GPT or another AI agent" onClick={()=>setAgentOpen(true)}><Bot size={15}/> Agent</button><button className="button button-secondary button-small" title="Approximate monthly cost from official provider prices" onClick={()=>setCostOpen(true)}><Coins size={15}/> Cost</button><div className="download-menu-wrap" ref={downloadRef}><button type="button" className="button button-secondary button-small" aria-haspopup="menu" aria-expanded={downloadOpen} onClick={()=>setDownloadOpen(v=>!v)}><Download size={15}/> Download <ChevronDown size={14}/></button>{downloadOpen&&<div className="download-menu" role="menu"><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);saveJson()}}><FileJson size={14}/> JSON</button><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);void toPng({...diagram,nodes,edges},view.hidden?null:board,moved,view.hidden?null:boxes.lldBoard,view.hidden?null:boxes.wfBoard).then(()=>notify('PNG exported'),()=>notify('PNG export failed'))}}><FileImage size={14}/> PNG</button><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);void toJpg({...diagram,nodes,edges},view.hidden?null:board,moved,view.hidden?null:boxes.lldBoard,view.hidden?null:boxes.wfBoard).then(()=>notify('JPG exported'),()=>notify('JPG export failed'))}}><FileImage size={14}/> JPG</button><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);void toHtml({...diagram,nodes,edges},boxes.lld,boxes.workflow).then(()=>notify('HTML exported'),()=>notify('HTML export failed'))}}><FileCode size={14}/> HTML</button></div>}</div><button className="icon-button" title="Take a tour" onClick={()=>setTour(true)}><CircleHelp size={17}/></button></div></div>
+      <div className="editor-header"><button className="brand" onClick={()=>navigate('home')}><span className="brand-mark"><Cloud size={18}/></span><span>System <span className="brand-accent">Design Studio</span></span></button><span className="editor-divider"/><input className="diagram-title" value={diagram.name} readOnly={canvasReadOnly} onChange={e=>{if(canvasReadOnly)return;recordUndo('diagram:name');setDiagram(d=>({...d,name:e.target.value}))}}/>{canvasReadOnly?<span className="readonly-chip"><Lock size={11}/> View only{activeProject?.owner_username?` · @${activeProject.owner_username}`:''}</span>:<span className={`save-state${dirty||!diagram.projectId||!diagram.revision?' unsaved':''}`} role="status"><i/> {saving?'Saving…':dirty&&diagram.revision?'Unsaved changes':diagram.revision?'Saved':'Not saved'}</span>}<div className="editor-actions"><button className="button button-secondary button-small" onClick={()=>requireAuthThen('projects')}><FolderOpen size={15}/> My projects</button>{!canvasReadOnly&&<button className="button button-primary button-small" title="Save to My projects (Ctrl+S)" disabled={saving} onClick={()=>void saveCanvas()}><Save size={15}/> Save</button>}{!canvasReadOnly&&<button className="button button-secondary button-small" title={diagram.projectId?'Share project with friends by username or email':'Save project first to share'} onClick={()=>{if(!diagram.projectId){notify('Save this canvas to My projects first before sharing.');return}setShareOpen(true)}}><Share2 size={15}/> Share</button>}{!canvasReadOnly&&<button className="icon-button" title="Import JSON" onClick={()=>setImportOpen(true)}><Upload size={16}/></button>}<button className="button button-secondary button-small" title="View architecture layers, responsibilities, and key decisions" onClick={()=>void openArchitectureDetails()}><Boxes size={15}/> Details</button><button className="button button-secondary button-small" title="Package this project for Claude, GPT or another AI agent" onClick={()=>setAgentOpen(true)}><Bot size={15}/> Agent</button><button className="button button-secondary button-small" title="Approximate monthly cost from official provider prices" onClick={()=>setCostOpen(true)}><Coins size={15}/> Cost</button><div className="download-menu-wrap" ref={downloadRef}><button type="button" className="button button-secondary button-small" aria-haspopup="menu" aria-expanded={downloadOpen} onClick={()=>setDownloadOpen(v=>!v)}><Download size={15}/> Download <ChevronDown size={14}/></button>{downloadOpen&&<div className="download-menu" role="menu"><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);saveJson()}}><FileJson size={14}/> JSON</button><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);void toPng({...diagram,nodes,edges},view.hidden?null:board,moved,view.hidden?null:boxes.lldBoard,view.hidden?null:boxes.wfBoard).then(()=>notify('PNG exported'),()=>notify('PNG export failed'))}}><FileImage size={14}/> PNG</button><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);void toJpg({...diagram,nodes,edges},view.hidden?null:board,moved,view.hidden?null:boxes.lldBoard,view.hidden?null:boxes.wfBoard).then(()=>notify('JPG exported'),()=>notify('JPG export failed'))}}><FileImage size={14}/> JPG</button><button type="button" role="menuitem" onClick={()=>{setDownloadOpen(false);void toHtml({...diagram,nodes,edges},boxes.lld,boxes.workflow).then(()=>notify('HTML exported'),()=>notify('HTML export failed'))}}><FileCode size={14}/> HTML</button></div>}</div><button className="icon-button" title="Take a tour" onClick={()=>setTour(true)}><CircleHelp size={17}/></button></div></div>
       <div className="editor-body">
         {componentOpen && <aside className="component-drawer"><div className="drawer-heading"><div><span className="eyebrow-small">LIBRARY</span><h2>Components</h2></div><button className="icon-button" onClick={()=>setComponentOpen(false)} title="Close components"><X size={16}/></button></div><label className="search-box"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={`Search ${library.length.toLocaleString()} components`}/><kbd>/</kbd></label><div className="category-select"><select value={category} onChange={e=>setCategory(e.target.value)}><option>All components</option><optgroup label="Architecture components">{categories.map(c=><option key={c}>{c}</option>)}</optgroup><optgroup label="Shape libraries">{shapeLibraries.filter(c=>!categories.includes(c)).map(c=><option key={c}>{c}</option>)}</optgroup></select><ChevronDown size={14}/></div><div className="library-list">{shown.slice(0,limit).map(item=><button key={item.slug} title={item.name} className="library-item" draggable onDragStart={e=>e.dataTransfer.setData('application/system-design-studio',JSON.stringify(item))} onClick={()=>addComponent(item)}><span className="library-icon" style={{'--node-color':item.color} as React.CSSProperties}><ComponentLogo slug={item.slug} label={item.name} category={item.category} size={18}/></span><span className="library-item-copy"><b>{item.name}</b><small>{item.category}</small></span><Plus size={15}/></button>)}{shown.length>limit&&<button className="button button-secondary button-small library-more" onClick={()=>setLimit(l=>l+PAGE_SIZE*2)}>Show more ({(shown.length-limit).toLocaleString()})</button>}{shown.length===0&&<p className="empty-note">No components match your search.</p>}</div><div className="library-foot"><span>{shown.length.toLocaleString()} components · <a href="/shapes/NOTICE.txt" target="_blank" rel="noreferrer">Shape credits</a></span><span>Drag to canvas</span></div></aside>}
         <main className="canvas-stage"><div className="canvas-toolbar"><div className="tool-group"><button className="tool-button tool-active" title="Select"><MousePointer2 size={16}/></button><button className="tool-button" title="Canvas menu" onClick={()=>setComponentOpen(!componentOpen)}><Menu size={16}/></button><span className="tool-separator"/><button className="tool-button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!canUndo} onClick={undoCanvas}><Undo2 size={16}/></button><button className="tool-button" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled={!canRedo} onClick={redoCanvas}><Redo2 size={16}/></button><span className="tool-separator"/><button className="tool-button" title="Fit view" onClick={()=>void fitView({padding:.08})}><SquareDashedMousePointer size={16}/></button><button className="tool-button" title="Auto layout" onClick={()=>void showArranged({...diagram,nodes,edges},true)}><WandSparkles size={16}/></button><button className="tool-button" title="Add component" onClick={()=>setComponentOpen(true)}><Plus size={17}/></button></div><div className="tool-group"><button className={`tool-button${view.hidden?'':' tool-active'}`} title={view.hidden?'Show schema boxes':'Hide schema boxes'} aria-pressed={!view.hidden} onClick={()=>setView(v=>({...v,hidden:!v.hidden||undefined}))}><Table2 size={16}/></button><select className="board-jump board-add" aria-label="Add a box" value="" onChange={e=>{const v=e.target.value;if(v==='restore')boxes.restoreAll();else if(v)addBox(v as AddKind)}}><option value="">Add box…</option><option value="workflow">Workflow step</option><option value="lld">LLD Class</option><option value="table">Table</option><option value="event">Event</option><option value="api">API</option><option value="store">Cache, files, search or analytics</option><option value="note">Note</option>{boxes.deleted>0&&<option value="restore">Restore deleted boxes ({boxes.deleted})</option>}</select><select className="board-jump" aria-label="Go to a part of the board" value="" onChange={e=>{const id=e.target.value;if(id==='diagram')void fitView({padding:.08});else if(id)goTo(id)}}><option value="">Go to…</option><option value="diagram">Architecture</option>{frames.map(f=><option key={f.id} value={f.id}>{f.title}</option>)}</select></div><div className="tool-group zoom-group"><button className="tool-button" title="Zoom out" onClick={()=>{zoomOut();setZoom(z=>Math.max(10,z-10))}}><Minus size={15}/></button><span>{zoom}%</span><button className="tool-button" title="Zoom in" onClick={()=>{zoomIn();setZoom(z=>Math.min(200,z+10))}}><Plus size={15}/></button></div></div>
-          <div className="reactflow-wrap" onDrop={onDrop} onDragOver={e=>e.preventDefault()}><CostTags.Provider value={costTags}><EdgeNumbers.Provider value={edgeNumbers}><ReactFlow nodes={flowNodes} edges={edges} onNodesChange={onFlowNodes} onEdgesChange={onFlowEdges} onConnect={(c:Connection)=>{recordUndo();setEdges(es=>addEdge({...c,id:`edge-${crypto.randomUUID()}`,...EDGE_STYLE},es))}} onNodeClick={(_,n)=>{if(isBoardId(n.id))setSelected(null);else{setSelected(n.id);boxes.select(null)}}} onNodeDoubleClick={(e,n)=>{if(isBoardId(n.id))boxes.select(n.id,(e.target as Element).closest('text')?.textContent??'')}} onPaneClick={()=>{setSelected(null);boxes.select(null)}} zoomOnDoubleClick={false} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView={nodes.length>0} fitViewOptions={{nodes:nodes.map(n=>({id:n.id})),padding:.08}} minZoom={.03} maxZoom={2} defaultEdgeOptions={{type:'smoothstep'}} deleteKeyCode={['Backspace','Delete']} proOptions={{hideAttribution:true}}><Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#e3e7ec"/><MiniMap pannable zoomable nodeColor={n=>(n.data as SketchNode['data']).color} maskColor="rgba(12,15,20,.78)"/><Controls showInteractive={false} fitViewOptions={{nodes:nodes.map(n=>({id:n.id}))}}/>{overlay}</ReactFlow></EdgeNumbers.Provider></CostTags.Provider>{nodes.length===0&&<div className="canvas-empty"><div className="empty-graphic"><span>+</span><div/></div><h2>Start with a blank canvas</h2><p>Drag a component from the library, or tell AI what you’re building.</p><button className="button button-secondary" onClick={()=>setComponentOpen(true)}>Browse components <Boxes size={15}/></button></div>}</div>
-          <div className="canvas-status"><span>{nodes.length} components</span><span className="status-dot"/><span>{edges.length} connections</span>{score!==null&&<span className="score-chip"><Sparkles size={12}/> Design score {score}</span>}<span className="status-spacer"/><button onClick={()=>setAiOpen(v=>!v)}><Sparkles size={13}/> AI tools <ChevronDown size={13}/></button></div>
-          {aiOpen&&<div className="ai-panel"><div className="ai-heading"><div className="ai-heading-icon"><Sparkles size={15}/></div><div><b>AI design assistant</b><small>Turn an idea into a clear system diagram</small></div><button className="icon-button" onClick={()=>setAiOpen(false)}><X size={15}/></button></div><div className="ai-modes"><button className={aiMode==='generate'?'mode-active':''} onClick={()=>aiAction('generate')}><WandSparkles size={13}/> Generate</button><button className={aiMode==='refine'?'mode-active':''} onClick={()=>aiAction('refine')}><Sparkles size={13}/> Refine</button><button className={aiMode==='score'?'mode-active':''} onClick={()=>aiAction('score')}><Check size={13}/> Score</button><button className={aiMode==='sketch'?'mode-active':''} onClick={()=>{aiAction('sketch');document.getElementById('sketch-upload')?.click()}}><FileImage size={13}/> Sketch</button></div>{aiMode==='score'?<div className="score-prompt"><span>Review the current architecture for common structural issues.</span><button className="button button-primary button-small" onClick={()=>void runAi()} disabled={busy}>{busy?<LoaderCircle className="spin" size={14}/>:<Sparkles size={14}/>} Score design</button></div>:<><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={aiMode==='refine'?'What would you like to improve? e.g. Add a cache layer and handle regional failover…':aiMode==='sketch'?'Describe the architecture in your sketch…':'Describe the system you want to design…'} rows={3}/><div className="ai-foot"><span>AI can make mistakes. Review before sharing.</span><button className="send-button" onClick={()=>void runAi()} disabled={busy||prompt.trim().length<5}>{busy?<LoaderCircle size={15} className="spin"/>:<Send size={15}/>}</button></div>{aiMode==='sketch'&&<><input id="sketch-upload" type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f){setFileName(f.name);notify('Sketch loaded — add a description so AI can translate the flow.')}}}/>{fileName&&<span className="file-chip"><FileImage size={13}/>{fileName}</span>}</>}</>}</div>}
+          <div className="reactflow-wrap" onDrop={canvasReadOnly?undefined:onDrop} onDragOver={e=>e.preventDefault()}><CostTags.Provider value={costTags}><EdgeNumbers.Provider value={edgeNumbers}><ReactFlow nodes={flowNodes} edges={edges} onNodesChange={canvasReadOnly?undefined:onFlowNodes} onEdgesChange={canvasReadOnly?undefined:onFlowEdges} onConnect={canvasReadOnly?undefined:(c:Connection)=>{recordUndo();setEdges(es=>addEdge({...c,id:`edge-${crypto.randomUUID()}`,...EDGE_STYLE},es))}} nodesDraggable={!canvasReadOnly} nodesConnectable={!canvasReadOnly} elementsSelectable={true} onNodeClick={(_,n)=>{if(isBoardId(n.id))setSelected(null);else{setSelected(n.id);boxes.select(null)}}} onNodeDoubleClick={(e,n)=>{if(!canvasReadOnly&&isBoardId(n.id))boxes.select(n.id,(e.target as Element).closest('text')?.textContent??'')}} onPaneClick={()=>{setSelected(null);boxes.select(null)}} zoomOnDoubleClick={false} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView={nodes.length>0} fitViewOptions={{nodes:nodes.map(n=>({id:n.id})),padding:.08}} minZoom={.03} maxZoom={2} defaultEdgeOptions={{type:'smoothstep'}} deleteKeyCode={canvasReadOnly?null:['Backspace','Delete']} proOptions={{hideAttribution:true}}><Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#e3e7ec"/><MiniMap pannable zoomable nodeColor={n=>(n.data as SketchNode['data']).color} maskColor="rgba(12,15,20,.78)"/><Controls showInteractive={false} fitViewOptions={{nodes:nodes.map(n=>({id:n.id}))}}/>{overlay}</ReactFlow></EdgeNumbers.Provider></CostTags.Provider>{nodes.length===0&&<div className="canvas-empty"><div className="empty-graphic"><span>+</span><div/></div><h2>Start with a blank canvas</h2><p>Drag a component from the library, or tell AI what you’re building.</p><button className="button button-secondary" onClick={()=>setComponentOpen(true)}>Browse components <Boxes size={15}/></button></div>}</div>
+          <div className="canvas-status"><span>{nodes.length} components</span><span className="status-dot"/><span>{edges.length} connections</span>{score!==null&&<span className="score-chip"><Sparkles size={12}/> Design score {score}</span>}<span className="status-spacer"/>{!canvasReadOnly&&<button onClick={()=>setAiOpen(v=>!v)}><Sparkles size={13}/> AI tools <ChevronDown size={13}/></button>}</div>
+          {!canvasReadOnly&&aiOpen&&<div className="ai-panel"><div className="ai-heading"><div className="ai-heading-icon"><Sparkles size={15}/></div><div><b>AI design assistant</b><small>Turn an idea into a clear system diagram</small></div><button className="icon-button" onClick={()=>setAiOpen(false)}><X size={15}/></button></div><div className="ai-modes"><button className={aiMode==='generate'?'mode-active':''} onClick={()=>aiAction('generate')}><WandSparkles size={13}/> Generate</button><button className={aiMode==='refine'?'mode-active':''} onClick={()=>aiAction('refine')}><Sparkles size={13}/> Refine</button><button className={aiMode==='score'?'mode-active':''} onClick={()=>aiAction('score')}><Check size={13}/> Score</button><button className={aiMode==='sketch'?'mode-active':''} onClick={()=>{aiAction('sketch');document.getElementById('sketch-upload')?.click()}}><FileImage size={13}/> Sketch</button></div>{aiMode==='score'?<div className="score-prompt"><span>Review the current architecture for common structural issues.</span><button className="button button-primary button-small" onClick={()=>void runAi()} disabled={busy}>{busy?<LoaderCircle className="spin" size={14}/>:<Sparkles size={14}/>} Score design</button></div>:<><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={aiMode==='refine'?'What would you like to improve? e.g. Add a cache layer and handle regional failover…':aiMode==='sketch'?'Describe the architecture in your sketch…':'Describe the system you want to design…'} rows={3}/><div className="ai-foot"><span>AI can make mistakes. Review before sharing.</span><button className="send-button" onClick={()=>void runAi()} disabled={busy||prompt.trim().length<5}>{busy?<LoaderCircle size={15} className="spin"/>:<Send size={15}/>}</button></div>{aiMode==='sketch'&&<><input id="sketch-upload" type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f){setFileName(f.name);notify('Sketch loaded — add a description so AI can translate the flow.')}}}/>{fileName&&<span className="file-chip"><FileImage size={13}/>{fileName}</span>}</>}</>}</div>}
         </main>
-        {boxes.panel&&!selectedNode&&<BoxEditor key={boxes.panel.id} id={boxes.panel.id} title={boxes.panel.title} content={boxes.panel.content} rows={boxes.panel.rows} focus={boxes.panel.focus} edited={boxes.panel.edited} costBox={boxes.panel.id.startsWith('cost:')} nodes={boxes.models} tables={boardSchema.tables.map(t=>t.name)} workflows={boxes.workflow.flows} onChange={c=>boxes.panel&&boxes.edit(boxes.panel.id,c)} onDelete={boxes.deleteBox} onReset={()=>boxes.panel&&boxes.reset(boxes.panel.id)} onClose={()=>boxes.select(null)} onConnection={(id,c)=>{if(c.carries){recordUndo(`edge:carries:${id}`);setEdges(es=>es.map(e=>e.id===id?relabel(e,c.carries!):e))}if(c.why)boxes.setWhy(id,c.why)}} onDeleteConnection={id=>{recordUndo();setEdges(es=>es.filter(e=>e.id!==id));notify('Connection deleted.')}}/>}
-        {selectedNode&&<aside className="inspector"><div className="inspector-heading"><div><span className="eyebrow-small">COMPONENT</span><h3>Details</h3></div><button className="icon-button" onClick={()=>setSelected(null)}><X size={15}/></button></div><div className="inspector-symbol" style={{'--node-color':selectedNode.data.color} as React.CSSProperties}><ComponentLogo slug={selectedNode.data.slug} label={selectedNode.data.label} category={selectedNode.data.category} size={26}/></div><label>Component name<input value={selectedNode.data.label} onChange={e=>{recordUndo(`inspector:label:${selected}`);setNodes(ns=>ns.map(n=>n.id===selected?{...n,data:{...n.data,label:e.target.value}}:n))}}/></label><label>Category<input value={selectedNode.data.category} onChange={e=>{recordUndo(`inspector:category:${selected}`);setNodes(ns=>ns.map(n=>n.id===selected?{...n,data:{...n.data,category:e.target.value}}:n))}}/></label><label>Notes<textarea value={selectedNode.data.description??''} onChange={e=>{recordUndo(`inspector:desc:${selected}`);setNodes(ns=>ns.map(n=>n.id===selected?{...n,data:{...n.data,description:e.target.value}}:n))}} placeholder="Add a note…" rows={4}/></label><div className="inspector-meta"><span>Component ID</span><code>{selectedNode.data.slug}</code></div><NodeSchemaPanel compact name={selectedNode.data.label} id={selectedNode.id} schema={canvasSchema}/><button className="delete-component" onClick={()=>{recordUndo();setNodes(ns=>ns.filter(n=>n.id!==selected));setEdges(es=>es.filter(e=>e.source!==selected&&e.target!==selected));setSelected(null)}}><X size={15}/> Remove component</button></aside>}
+        {!canvasReadOnly&&boxes.panel&&!selectedNode&&<BoxEditor key={boxes.panel.id} id={boxes.panel.id} title={boxes.panel.title} content={boxes.panel.content} rows={boxes.panel.rows} focus={boxes.panel.focus} edited={boxes.panel.edited} costBox={boxes.panel.id.startsWith('cost:')} nodes={boxes.models} tables={boardSchema.tables.map(t=>t.name)} workflows={boxes.workflow.flows} onChange={c=>boxes.panel&&boxes.edit(boxes.panel.id,c)} onDelete={boxes.deleteBox} onReset={()=>boxes.panel&&boxes.reset(boxes.panel.id)} onClose={()=>boxes.select(null)} onConnection={(id,c)=>{if(c.carries){recordUndo(`edge:carries:${id}`);setEdges(es=>es.map(e=>e.id===id?relabel(e,c.carries!):e))}if(c.why)boxes.setWhy(id,c.why)}} onDeleteConnection={id=>{recordUndo();setEdges(es=>es.filter(e=>e.id!==id));notify('Connection deleted.')}}/>}
+        {selectedNode&&<aside className="inspector"><div className="inspector-heading"><div><span className="eyebrow-small">COMPONENT</span><h3>Details</h3></div><button className="icon-button" onClick={()=>setSelected(null)}><X size={15}/></button></div><div className="inspector-symbol" style={{'--node-color':selectedNode.data.color} as React.CSSProperties}><ComponentLogo slug={selectedNode.data.slug} label={selectedNode.data.label} category={selectedNode.data.category} size={26}/></div><label>Component name<input readOnly={canvasReadOnly} value={selectedNode.data.label} onChange={e=>{if(canvasReadOnly)return;recordUndo(`inspector:label:${selected}`);setNodes(ns=>ns.map(n=>n.id===selected?{...n,data:{...n.data,label:e.target.value}}:n))}}/></label><label>Category<input readOnly={canvasReadOnly} value={selectedNode.data.category} onChange={e=>{if(canvasReadOnly)return;recordUndo(`inspector:category:${selected}`);setNodes(ns=>ns.map(n=>n.id===selected?{...n,data:{...n.data,category:e.target.value}}:n))}}/></label><label>Notes<textarea readOnly={canvasReadOnly} value={selectedNode.data.description??''} onChange={e=>{if(canvasReadOnly)return;recordUndo(`inspector:desc:${selected}`);setNodes(ns=>ns.map(n=>n.id===selected?{...n,data:{...n.data,description:e.target.value}}:n))}} placeholder="Add a note…" rows={4}/></label><div className="inspector-meta"><span>Component ID</span><code>{selectedNode.data.slug}</code></div><NodeSchemaPanel compact name={selectedNode.data.label} id={selectedNode.id} schema={canvasSchema}/>{!canvasReadOnly&&<button className="delete-component" onClick={()=>{recordUndo();setNodes(ns=>ns.filter(n=>n.id!==selected));setEdges(es=>es.filter(e=>e.source!==selected&&e.target!==selected));setSelected(null)}}><X size={15}/> Remove component</button>}</aside>}
       </div><input id="json-import" type="file" accept=".json,application/json" hidden onChange={e=>{const f=e.target.files?.[0];if(f)importJson(f)}}/>{importOpen&&<div className="modal-backdrop" onClick={()=>setImportOpen(false)}><div className="import-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setImportOpen(false)}><X size={17}/></button><div className="step-icon"><FileJson/></div><h2>Import a diagram</h2><p>Open a System Design Studio JSON file to continue editing.</p><button className="button button-primary" onClick={()=>{setImportOpen(false);document.getElementById('json-import')?.click()}}>Choose JSON file <Upload size={15}/></button></div></div>}{tour&&<div className="modal-backdrop" onClick={()=>setTour(false)}><div className="import-modal tour-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setTour(false)}><X size={17}/></button><div className="step-icon"><MousePointer2/></div><div className="section-kicker">CANVAS TOUR · 1 OF 3</div><h2>Build your architecture visually</h2><p>Drag components from the library, connect them by dragging from a node handle, then refine names and notes in the inspector.</p><div className="tour-actions"><button className="button button-secondary" onClick={()=>setTour(false)}>Close tour</button><button className="button button-primary" onClick={()=>{setTour(false);setComponentOpen(true)}}>Show components <ArrowRight size={15}/></button></div></div></div>}{toast&&<div className="toast"><Check size={15}/>{toast}</div>}
     </>}
     {shareOpen && diagram.projectId && <ShareModal projectId={diagram.projectId} projectName={diagram.name} onClose={()=>setShareOpen(false)}/>}
@@ -486,7 +601,24 @@ function SketcherWorkspace() {
 }
 
 function SampleCard({item,onOpen}:{item:typeof TEMPLATE_CARDS[number];onOpen:()=>void}) {return <article className="sample-card"><div className={`sample-art sample-${item.id}`}><span className="sample-badge">{item.badge}</span><span className="sample-emoji">{item.icon}</span><div className="mini-architecture"><i/><i/><i/><i/><i/></div></div><div className="sample-card-copy"><div><h3>{item.title}</h3><p>{item.desc}</p></div><button className="icon-button open-sample" title="Open sample" onClick={onOpen}><ArrowRight size={16}/></button></div></article>}
-function LibraryPage({onOpen,onCanvas,onNavigate}:{onOpen:(id:string)=>void;onCanvas:()=>void;onNavigate:(to:Page)=>void}) {const [query,setQuery]=useState('');const [level,setLevel]=useState('All');const filtered=TEMPLATE_CARDS.filter(x=>(level==='All'||x.badge===level.toUpperCase())&&x.title.toLowerCase().includes(query.toLowerCase()));return <main className="library-page"><div className="library-hero"><span className="eyebrow"><LayoutTemplate size={14}/> COMMUNITY LIBRARY</span><h1>Explore system designs<br/><span>from the community.</span></h1><p>Find inspiration, learn from examples, and use templates as a starting point for your own designs.</p></div><div className="library-filters"><label className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search architecture designs"/></label><select value={level} onChange={e=>setLevel(e.target.value)}><option>All</option><option>Simple</option><option>Complex</option></select><select><option>Newest</option><option>Oldest</option><option>Most elements</option></select></div><div className="sample-grid library-grid">{filtered.map(item=><SampleCard key={item.id} item={item} onOpen={()=>onOpen(item.id)}/>)}</div><div className="community-cta"><div className="step-icon"><Sparkles/></div><div><h2>Have a design idea?</h2><p>Create your own system architecture and share it with the community.</p></div><button className="button button-primary" onClick={onCanvas}>Start creating <ArrowRight size={15}/></button></div><Footer onNavigate={onNavigate}/></main>}
+function LibraryPage({onOpen,onOpenPublicResult,onOpenPublicCanvas,onCanvas,onNavigate}:{onOpen:(id:string)=>void;onOpenPublicResult:(p:ProjectResponse)=>void;onOpenPublicCanvas:(p:ProjectResponse)=>void;onCanvas:()=>void;onNavigate:(to:Page)=>void}) {
+  const [query,setQuery]=useState('')
+  const [level,setLevel]=useState('All')
+  const [publicProjects,setPublicProjects]=useState<ProjectResponse[]>([])
+  useEffect(()=>{api.listPublicProjects().then(setPublicProjects,()=>undefined)},[])
+  const filtered=TEMPLATE_CARDS.filter(x=>(level==='All'||x.badge===level.toUpperCase())&&x.title.toLowerCase().includes(query.toLowerCase()))
+  const term=query.trim().toLowerCase()
+  const filteredPublic=publicProjects.filter(p=>`${p.name} ${p.description??''} ${p.owner_username??''}`.toLowerCase().includes(term))
+  return <main className="library-page">
+    <div className="library-hero"><span className="eyebrow"><LayoutTemplate size={14}/> COMMUNITY LIBRARY</span><h1>Explore system designs<br/><span>from the community.</span></h1><p>Find inspiration, view public architectures shared by creators (read-only), and use templates as a starting point for your own designs.</p></div>
+    <div className="library-filters"><label className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search architecture designs"/></label><select value={level} onChange={e=>setLevel(e.target.value)}><option>All</option><option>Simple</option><option>Complex</option></select><select><option>Newest</option><option>Oldest</option><option>Most elements</option></select></div>
+    {filteredPublic.length>0&&<section style={{marginBottom:34}}><div className="section-kicker" style={{marginBottom:12}}>PUBLIC COMMUNITY PROJECTS</div><div className="sample-grid library-grid">{filteredPublic.map(p=><article key={p.id} className="sample-card"><div className="sample-art sample-ecommerce"><span className="sample-badge"><Globe size={10}/> PUBLIC</span><span className="sample-emoji">🏗️</span><div className="mini-architecture"><i/><i/><i/><i/><i/></div></div><div className="sample-card-copy" style={{flexDirection:'column',alignItems:'stretch',gap:10}}><div><h3 style={{display:'flex',alignItems:'center',gap:8}}>{p.name}{p.access_role==='owner'&&<span className="public-badge">Yours</span>}</h3><p>{p.description||'Public system architecture'}</p><small style={{color:'#8e9eaa',fontSize:11,display:'block',marginTop:6}}>{p.owner_username?`by @${p.owner_username}`:'Community creator'}{p.versions_count>0?` · v${p.versions_count}`:''}{p.access_role==='viewer'?' · View only':''}</small></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{p.versions_count>0&&<button className="button button-secondary button-small" onClick={()=>onOpenPublicResult(p)}><Boxes size={13}/> {p.access_role==='owner'?'Open result':'View result'}</button>}{(p.has_canvas||p.versions_count>0)&&<button className="button button-primary button-small" onClick={()=>onOpenPublicCanvas(p)}><ArrowRight size={13}/> {p.access_role==='owner'?'Open canvas':'View canvas'}</button>}</div></div></article>)}</div></section>}
+    <div className="section-kicker" style={{marginBottom:12}}>FEATURED TEMPLATES</div>
+    <div className="sample-grid library-grid">{filtered.map(item=><SampleCard key={item.id} item={item} onOpen={()=>onOpen(item.id)}/>)}</div>
+    <div className="community-cta"><div className="step-icon"><Sparkles/></div><div><h2>Have a design idea?</h2><p>Create your own system architecture and publish it as public to share with the community.</p></div><button className="button button-primary" onClick={onCanvas}>Start creating <ArrowRight size={15}/></button></div>
+    <Footer onNavigate={onNavigate}/>
+  </main>
+}
 function Footer({onNavigate}:{onNavigate:(to:Page)=>void}) {return <footer className="site-footer"><button className="brand" onClick={()=>onNavigate('home')}><span className="brand-mark"><Cloud size={17}/></span><span>System <span className="brand-accent">Design Studio</span></span></button><span>© 2026 System Design Studio · Architecture, made visual.</span><div><button onClick={()=>onNavigate('library')}>Community library</button><button onClick={()=>onNavigate('canvas')}>Canvas</button><button onClick={()=>onNavigate('projects')}>My projects</button></div></footer>}
 
 export default function SketcherApp() {return <ReactFlowProvider><SketcherWorkspace/></ReactFlowProvider>}

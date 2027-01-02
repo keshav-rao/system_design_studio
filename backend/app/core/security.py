@@ -100,6 +100,34 @@ async def require_authenticated_user(
     return user
 
 
+async def get_optional_actor_user(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> User | None:
+    """Resolve authenticated User if present, local dev user in open dev mode, else None."""
+    token = _extract_auth_token(request)
+    if token:
+        try:
+            return await require_authenticated_user(request, db)
+        except SemanticAPIError:
+            return None
+    has_demo_header = bool(request.headers.get(DEMO_SESSION_HEADER, "").strip())
+    if not has_demo_header and settings.AUTH_REQUIRED is not True and not settings.auth_enforced:
+        return await AuthService.get_or_create_dev_user(db)
+    return None
+
+
+def get_optional_demo_session_hash(request: Request) -> str | None:
+    """Validate optional anonymous demo session token without failing public reads."""
+    raw = request.headers.get(DEMO_SESSION_HEADER)
+    if raw is None or not raw.strip():
+        return None
+    token = raw.strip()
+    if not (32 <= len(token) <= 256) or not all(33 <= ord(ch) <= 126 for ch in token):
+        return None
+    return hash_session_token(token)
+
+
 async def get_actor_user(
     request: Request,
     db: AsyncSession = Depends(get_db),
@@ -203,6 +231,16 @@ async def resolve_project_access(
                     remediation="Ask the project owner to grant you 'editor' access.",
                 )
             return project, share.role
+        if project.is_public:
+            if required_role == "viewer":
+                return project, "viewer"
+            raise SemanticAPIError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="INSUFFICIENT_PERMISSIONS",
+                category="authorization",
+                message="Only the creator can edit this public project.",
+                remediation="You can view this project in read-only mode or create your own sketch.",
+            )
         raise SemanticAPIError(
             status_code=status.HTTP_404_NOT_FOUND,
             code="PROJECT_NOT_FOUND",
@@ -212,12 +250,25 @@ async def resolve_project_access(
         )
 
     if session_hash is not None:
-        if project.session_token_hash != session_hash:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Project not found.",
+        if project.session_token_hash == session_hash:
+            return project, "owner"
+        if project.is_public and required_role == "viewer":
+            return project, "viewer"
+        if project.is_public:
+            raise SemanticAPIError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="INSUFFICIENT_PERMISSIONS",
+                category="authorization",
+                message="Only the creator can edit this public project.",
+                remediation="Sign in as the creator to make changes.",
             )
-        return project, "owner"
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+
+    if project.is_public and required_role == "viewer":
+        return project, "viewer"
 
     raise SemanticAPIError(
         status_code=status.HTTP_401_UNAUTHORIZED,

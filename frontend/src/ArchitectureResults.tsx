@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Boxes, Globe2, Sparkles } from 'lucide-react'
+import { ArrowRight, BookOpen, Boxes, Globe, Globe2, Lock, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api/client'
 import './results-views.css'
@@ -20,8 +20,8 @@ import { LldView } from './lld/LldView'
 import { WorkflowView } from './workflow/WorkflowView'
 import type { DesignVersionResponse, ProjectResponse } from './types/api'
 
-type Props = { design: DesignVersionResponse; onCanvas: (design: DesignVersionResponse) => void; onBack: () => void }
-export function ArchitectureResults({ design, onCanvas, onBack }: Props) {
+type Props = { design: DesignVersionResponse; readOnly?: boolean; onCanvas: (design: DesignVersionResponse, project?: ProjectResponse | null) => void; onBack: (project?: ProjectResponse | null) => void }
+export function ArchitectureResults({ design, readOnly = false, onCanvas, onBack }: Props) {
   const [currentDesign, setCurrentDesign] = useState(design)
   const [tab, setTab] = useState<'business'|'workflow'|'architecture'|'lld'|'schema'|'flows'|'details'|'deployment'|'approaches'|'cost'|'sources'|'advisor'|'agent'>('business')
   useEffect(() => {
@@ -121,7 +121,8 @@ export function ArchitectureResults({ design, onCanvas, onBack }: Props) {
   const eventConsumers = eventBroker ? currentDesign.edges.filter(e => e.source_id === eventBroker.id).map(e => nameOf(e.target_id)) : []
   const scale = currentDesign.requirements.expected_users || 10000
   const recommendation = scale >= 1000000 ? 'Use bounded service domains with async event processing and explicit scaling limits' : scale >= 100000 ? 'Begin with a modular core and extract independently scaling workloads as measured load requires' : 'Start with a modular monolith and a managed relational database'
-  return <main className="architecture-page"><header className="results-header"><button className="text-action" onClick={onBack}>← Discovery</button><div><span className="brand-mark"><Boxes size={17}/></span><b>{currentDesign.title}</b></div><button className="button button-secondary button-small" onClick={()=>onCanvas(currentDesign)}>Open editable canvas <ArrowRight size={14}/></button></header>
+  const effectiveReadOnly = readOnly || (project?.access_role === 'viewer')
+  return <main className="architecture-page"><header className="results-header"><button className="text-action" onClick={()=>onBack(project)}>← {effectiveReadOnly ? 'Library' : 'Questions'}</button><div><span className="brand-mark"><Boxes size={17}/></span><b>{currentDesign.title}</b>{project?.is_public ? <span className="public-badge"><Globe size={11}/> Public</span> : project ? <span className="private-badge"><Lock size={11}/> Private</span> : null}{effectiveReadOnly && <span className="readonly-chip"><Lock size={11}/> View only{project?.owner_username ? ` · @${project.owner_username}` : ''}</span>}</div><button className="button button-secondary button-small" onClick={()=>onCanvas(currentDesign, project)}>{effectiveReadOnly ? 'View canvas' : 'Open editable canvas'} <ArrowRight size={14}/></button></header>
     <section className="results-hero"><div className="section-kicker">ARCHITECTURE PROPOSAL · VERSION {currentDesign.version_number}</div><h1>{currentDesign.title}</h1><p>{currentDesign.summary}</p><div className="results-metrics"><span>{currentDesign.nodes.length} components</span><span>{currentDesign.edges.length} connections</span><span>{regions > 1 ? `${regions} regions` : 'Single region starting point'}</span></div></section>
     <nav className="results-tabs">{([['business','Business view'],['workflow','App workflow'],['architecture','Technical HLD'],['lld','Technical LLD'],['schema','Data & contracts'],['flows','Operation flows'],['details','Architecture details'],['deployment','Deployment'],['approaches','Approaches'],['cost','Approx. cost'],['sources','Sources'],['advisor','Ask Advisor'],['agent','Agent']] as const).map(([id,label])=><button className={tab===id?'active':''} key={id} onClick={()=>setTab(id)}>{label}</button>)}</nav>
     {tab==='business'&&<section className="result-panel business-view"><div className="section-kicker">BUSINESS ARCHITECTURE · SAME DESIGN VERSION {currentDesign.version_number}</div><h2>What people do and what the platform does</h2><p className="result-muted">This view explains the product behavior in everyday terms. Each stage is supported by the same saved architecture shown in Technical HLD and Operation flows.</p>{(isFoodDelivery?[

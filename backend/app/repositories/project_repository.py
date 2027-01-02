@@ -32,6 +32,10 @@ class ProjectRepository:
         description: str | None,
         session_token_hash: str | None = None,
         user_id: uuid.UUID | None = None,
+        app_name: str | None = None,
+        is_public: bool = False,
+        discovery_questions: list[dict[str, Any]] | None = None,
+        discovery_answers: list[dict[str, Any]] | None = None,
     ) -> Project:
         resolved_user_id = user_id
         if resolved_user_id is None and session_token_hash is None:
@@ -41,13 +45,39 @@ class ProjectRepository:
             user_id=resolved_user_id,
             session_token_hash=session_token_hash,
             name=name,
+            app_name=(app_name or "").strip()[:120] or None,
             description=description,
+            is_public=bool(is_public),
+            discovery_questions=discovery_questions or [],
+            discovery_answers=discovery_answers or [],
             status="interviewing",
         )
         self.db.add(project)
         await self.db.commit()
         await self.db.refresh(project)
         return project
+
+    async def list_public_with_version_counts(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[tuple[Project, int]]:
+        """List all publicly published projects for the Community Library."""
+        counts = (
+            select(Design.project_id, func.count(Design.id).label("n"))
+            .group_by(Design.project_id)
+            .subquery()
+        )
+        stmt = (
+            select(Project, func.coalesce(counts.c.n, 0))
+            .outerjoin(counts, counts.c.project_id == Project.id)
+            .where(Project.is_public.is_(True))
+            .order_by(desc(Project.updated_at))
+            .limit(limit)
+            .offset(offset)
+        )
+        rows = (await self.db.execute(stmt)).all()
+        return [(row[0], int(row[1])) for row in rows]
 
     async def get(self, project_id: uuid.UUID) -> Project | None:
         return await self.db.get(Project, project_id)

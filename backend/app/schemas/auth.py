@@ -13,8 +13,26 @@ class AuthProvidersResponse(BaseModel):
     google: bool
     github: bool
     magic_link: bool = True
+    password: bool = True
     dev_bypass: bool
     auth_required: bool
+
+
+class SignupRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=320)
+    username: str = Field(..., min_length=3, max_length=32)
+    password: str = Field(..., min_length=8, max_length=128)
+    display_name: str | None = Field(default=None, max_length=120)
+
+
+class LoginRequest(BaseModel):
+    identifier: str = Field(
+        ...,
+        min_length=3,
+        max_length=320,
+        description="Registered email address or unique username",
+    )
+    password: str = Field(..., min_length=1, max_length=128)
 
 
 class UserResponse(BaseModel):

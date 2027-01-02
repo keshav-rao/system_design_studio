@@ -15,3 +15,23 @@
 .download-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:148px;padding:5px;border:1px solid #303641;border-radius:10px;background:#1a1e26;box-shadow:0 14px 36px rgba(0,0,0,.45);display:grid;gap:2px;z-index:40}
 .download-menu button{height:34px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#d5d9e1;font-size:12px;font-weight:500;display:flex;align-items:center;gap:9px;text-align:left}
 .download-menu button:hover{background:#252b36;color:#fff}
+.auth-mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid #2b3d4a;border-radius:10px;background:#0b1720;margin-bottom:20px}
+.auth-mode-tabs button{height:36px;border:0;border-radius:7px;background:transparent;color:#8fa0ae;font-size:12px;font-weight:600}
+.auth-mode-tabs button.active{background:#18363a;color:#72e0bf}
+.visibility-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #2c3e4c;border-radius:10px;background:#0b1720;color:#e5eef4;text-align:left;transition:border-color .15s,background .15s}
+.visibility-toggle:hover{border-color:#4f7a88}
+.visibility-toggle.is-public{border-color:#41b395;background:#102927}
+.visibility-icon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:#172734;color:#9eb5c4;flex:none}
+.visibility-toggle.is-public .visibility-icon{background:#163d35;color:#6fe0be}
+.visibility-copy{display:grid;gap:3px;flex:1;min-width:0}
+.visibility-copy b{font-size:12px;color:#edf4f8}
+.visibility-copy small{font-size:10px;color:#8da1b0;line-height:1.45}
+.visibility-pill{font-size:9px;letter-spacing:.9px;font-weight:700;padding:4px 8px;border-radius:999px;border:1px solid #3c505f;color:#9fb2c0}
+.visibility-toggle.is-public .visibility-pill{border-color:#49b89b;color:#7be6c6}
+.public-badge,.private-badge,.readonly-chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.public-badge{border:1px solid #3d8e7a;background:#102c28;color:#7de3c4}
+.private-badge{border:1px solid #3a4654;background:#171f29;color:#99a8b8}
+.readonly-chip{border:1px solid #7a6234;background:#261f12;color:#e8c77a}
+.known-facts-box{margin:0 0 18px;padding:12px 14px;border:1px solid #2b4a43;border-radius:9px;background:#0d211d;color:#a5d7c8;font-size:11px;line-height:1.55}
+.known-facts-box b{color:#77e0bf;display:block;margin-bottom:5px}
+.known-facts-box ul{margin:0;padding-left:18px}

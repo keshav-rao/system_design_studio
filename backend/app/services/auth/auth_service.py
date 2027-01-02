@@ -124,8 +124,38 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def hash_password(password: str) -> str:
+    """Hash a password with stdlib scrypt and a per-password random salt."""
+    salt = secrets.token_bytes(16)
+    derived = hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32
+    )
+    return f"scrypt${_b64url_encode(salt)}${_b64url_encode(derived)}"
+
+
+def verify_password(password: str, stored_hash: str | None) -> bool:
+    """Verify a password against a stored scrypt hash using constant-time compare."""
+    if not stored_hash or not stored_hash.startswith("scrypt$"):
+        return False
+    parts = stored_hash.split("$")
+    if len(parts) != 3:
+        return False
+    try:
+        salt = _b64url_decode(parts[1])
+        expected = _b64url_decode(parts[2])
+        actual = hashlib.scrypt(
+            password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=len(expected)
+        )
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
+
+
 class AuthService:
-    """Handles OAuth providers, magic-link authentication, and unique usernames."""
+    """Handles OAuth providers, password auth, magic-link authentication, and unique usernames."""
 
     @staticmethod
     def providers_info() -> dict[str, bool]:
@@ -135,9 +165,83 @@ class AuthService:
             "google": google,
             "github": github,
             "magic_link": True,
+            "password": True,
             "dev_bypass": bool(not settings.is_production and settings.AUTH_DEV_BYPASS),
             "auth_required": settings.auth_enforced,
         }
+
+    @classmethod
+    async def signup_with_password(
+        cls,
+        db: AsyncSession,
+        *,
+        email: str,
+        username: str,
+        password: str,
+        display_name: str | None = None,
+    ) -> User:
+        normalized_email = email.strip().lower()
+        if not _EMAIL_RE.match(normalized_email):
+            raise SemanticAPIError(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                code="INVALID_EMAIL",
+                category="validation",
+                message="Please enter a valid email address.",
+                remediation="Use an address like 'you@example.com'.",
+            )
+        if len(password) < 8:
+            raise SemanticAPIError(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                code="WEAK_PASSWORD",
+                category="validation",
+                message="Password must be at least 8 characters long.",
+                remediation="Choose a longer password with at least 8 characters.",
+            )
+        existing_email = (
+            await db.execute(
+                select(User).where(func.lower(User.email) == normalized_email)
+            )
+        ).scalar_one_or_none()
+        if existing_email is not None:
+            raise SemanticAPIError(
+                status_code=status.HTTP_409_CONFLICT,
+                code="EMAIL_TAKEN",
+                category="validation",
+                message="An account with this email already exists.",
+                remediation="Sign in on /login or use a different email address.",
+            )
+        unique_username = await cls.ensure_unique_username(db, username)
+        user = User(
+            id=uuid.uuid4(),
+            email=normalized_email,
+            username=unique_username,
+            display_name=(display_name or "").strip()[:120] or unique_username,
+            password_hash=hash_password(password),
+            is_verified=True,
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+        return user
+
+    @classmethod
+    async def login_with_password(
+        cls,
+        db: AsyncSession,
+        *,
+        identifier: str,
+        password: str,
+    ) -> User:
+        user = await cls.find_user_by_identifier(db, identifier)
+        if user is None or not verify_password(password, user.password_hash):
+            raise SemanticAPIError(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                code="INVALID_CREDENTIALS",
+                category="auth",
+                message="Invalid email/username or password.",
+                remediation="Check your credentials or sign in with Magic Link / OAuth.",
+            )
+        return user
 
     @staticmethod
     async def find_user_by_identifier(

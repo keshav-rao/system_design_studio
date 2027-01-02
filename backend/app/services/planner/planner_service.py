@@ -98,6 +98,10 @@ class PlannerService:
             safe_desc,
             session_token_hash=session_token_hash,
             user_id=user_id,
+            app_name=req.app_name,
+            is_public=req.is_public,
+            discovery_questions=[q.model_dump(mode="json") for q in req.discovery_questions],
+            discovery_answers=[a.model_dump(mode="json") for a in req.discovery_answers],
         )
 
     async def list_projects(
@@ -112,6 +116,15 @@ class PlannerService:
         return await ProjectRepository(db).list_with_version_counts(
             limit, offset, session_token_hash=session_token_hash, user_id=user_id
         )
+
+    async def list_public_projects(
+        self,
+        db: AsyncSession,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[tuple[Project, int]]:
+        """List publicly published projects for the Community Library."""
+        return await ProjectRepository(db).list_public_with_version_counts(limit, offset)
 
     async def get_project(
         self, project_id: uuid.UUID, db: AsyncSession
@@ -169,6 +182,18 @@ class PlannerService:
             update={"app_description": dec.sanitized_text or req.app_description}
         )
         return self.interview_service.process_discovery(safe_req)
+
+    async def discover_senior_designer(self, req: InterviewRequest) -> InterviewResponse:
+        """Analyze the full app description like a Senior System Designer and return 5-15 unique gap questions."""
+        dec = self.guardrails.check_input(
+            req.app_description, stage=GuardrailStage.REQUIREMENTS
+        )
+        safe_req = req.model_copy(
+            update={"app_description": dec.sanitized_text or req.app_description}
+        )
+        return await self.interview_service.generate_senior_designer_questions(
+            safe_req, llm=self.llm
+        )
 
     # -----------------------------------------------------------------------
     # Plan Generation & Versioning via LangGraph

@@ -106,10 +106,13 @@ import type {
   CanvasResponse,
   CanvasSave,
   CanvasSaved,
+  LoginRequest,
   MagicLinkRequestResponse,
   ProjectCreate,
   ProjectResponse,
   ProjectShareResponse,
+  ProjectUpdate,
+  SignupRequest,
   InterviewRequest,
   InterviewResponse,
   PlanRequest,
@@ -138,6 +141,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ username }),
     }),
+  signup: async (body: SignupRequest) => {
+    const session = await request<AuthSessionResponse>('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    })
+    setAuthToken(session.access_token)
+    return session
+  },
+  login: async (body: LoginRequest) => {
+    const session = await request<AuthSessionResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    })
+    setAuthToken(session.access_token)
+    return session
+  },
   devLogin: async () => {
     const session = await request<AuthSessionResponse>('/auth/dev-login', { method: 'POST' })
     setAuthToken(session.access_token)
@@ -195,7 +214,15 @@ export const api = {
 
   listProjects: () => request<ProjectResponse[]>('/projects'),
 
+  listPublicProjects: () => request<ProjectResponse[]>('/projects/public'),
+
   getProject: (id: string) => request<ProjectResponse>(`/projects/${id}`),
+
+  updateProject: (id: string, body: ProjectUpdate) =>
+    request<ProjectResponse>(`/projects/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
 
   listAllProjects: async () => {
     const all: ProjectResponse[] = []

@@ -15,6 +15,8 @@ from app.core.security import (
     enforce_ip_rate_limit,
     get_actor_user,
     get_demo_session_hash,
+    get_optional_actor_user,
+    get_optional_demo_session_hash,
     resolve_project_access,
 )
 from app.models.project import Project, ProjectShare, User
@@ -31,11 +33,14 @@ from app.schemas.cost import ArchitectureCostReport, CloudProvider
 from app.schemas.patch import ArchitecturePatchRequest, PatchResultResponse
 from app.schemas.planner import (
     DesignVersionResponse,
+    InterviewAnswer,
+    InterviewQuestion,
     InterviewRequest,
     InterviewResponse,
     PlanRequest,
     ProjectCreate,
     ProjectResponse,
+    ProjectUpdate,
     RedesignRequest,
 )
 from app.services.architecture.patch_service import PatchService
@@ -84,7 +89,9 @@ def _project_response(
     return ProjectResponse(
         id=project.id,
         name=project.name,
+        app_name=project.app_name,
         description=project.description,
+        is_public=bool(project.is_public),
         status=project.status,
         created_at=project.created_at,
         updated_at=project.updated_at,
@@ -94,6 +101,16 @@ def _project_response(
         owner_username=owner_username,
         access_role=access_role,
         shared_with_count=shared_with_count,
+        discovery_questions=[
+            InterviewQuestion.model_validate(q)
+            for q in (project.discovery_questions or [])
+            if isinstance(q, dict)
+        ],
+        discovery_answers=[
+            InterviewAnswer.model_validate(a)
+            for a in (project.discovery_answers or [])
+            if isinstance(a, dict)
+        ],
     )
 
 
@@ -200,14 +217,66 @@ async def list_projects(
 
 
 @router.get(
+    "/public",
+    response_model=list[ProjectResponse],
+    summary="List publicly published projects for the Community Library",
+)
+async def list_public_projects(
+    limit: int = 50,
+    offset: int = 0,
+    user: User | None = Depends(get_optional_actor_user),
+    db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> list[ProjectResponse]:
+    rows = await planner_service.list_public_projects(db, limit=limit, offset=offset)
+    project_ids = [p.id for p, _ in rows]
+    saved = await CanvasRepository(db).saved_at(project_ids)
+    owners: dict[uuid.UUID, str | None] = {}
+    share_roles: dict[uuid.UUID, str] = {}
+    if project_ids:
+        owner_ids = {p.user_id for p, _ in rows if p.user_id is not None}
+        if owner_ids:
+            owner_rows = (
+                await db.execute(
+                    select(User.id, User.username).where(User.id.in_(owner_ids))
+                )
+            ).all()
+            owners = {r[0]: r[1] for r in owner_rows}
+        if user is not None:
+            role_rows = (
+                await db.execute(
+                    select(ProjectShare.project_id, ProjectShare.role).where(
+                        ProjectShare.project_id.in_(project_ids),
+                        ProjectShare.shared_with_user_id == user.id,
+                    )
+                )
+            ).all()
+            share_roles = {r[0]: r[1] for r in role_rows}
+    return [
+        _project_response(
+            p,
+            count,
+            saved.get(p.id),
+            owner_username=owners.get(p.user_id) if p.user_id else None,
+            access_role=(
+                "owner"
+                if user is not None and p.user_id == user.id
+                else share_roles.get(p.id, "viewer")
+            ),
+        )
+        for p, count in rows
+    ]
+
+
+@router.get(
     "/{project_id}",
     response_model=ProjectResponse,
     summary="Get project details by ID",
 )
 async def get_project(
     project_id: uuid.UUID,
-    user: User | None = Depends(get_actor_user),
-    session_hash: str | None = Depends(get_demo_session_hash),
+    user: User | None = Depends(get_optional_actor_user),
+    session_hash: str | None = Depends(get_optional_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> ProjectResponse:
@@ -237,6 +306,53 @@ async def get_project(
         owner_username=owner.username if owner else None,
         access_role=role,
         shared_with_count=share_count,
+    )
+
+
+@router.patch(
+    "/{project_id}",
+    response_model=ProjectResponse,
+    summary="Update project metadata, visibility, or discovery state (owner only)",
+)
+async def update_project(
+    project_id: uuid.UUID,
+    req: ProjectUpdate,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    user: User | None = Depends(get_actor_user),
+    session_hash: str | None = Depends(get_demo_session_hash),
+    db: AsyncSession = Depends(get_db),
+    planner_service: PlannerService = Depends(get_planner_service),
+) -> ProjectResponse:
+    project, role = await resolve_project_access(
+        await planner_service.get_project(project_id, db),
+        user=user,
+        session_hash=session_hash,
+        db=db,
+        required_role="owner",
+    )
+    if req.name is not None:
+        project.name = req.name.strip()
+    if req.app_name is not None:
+        project.app_name = req.app_name.strip()[:120] or None
+    if req.description is not None:
+        project.description = req.description
+    if req.is_public is not None:
+        project.is_public = req.is_public
+    if req.discovery_questions is not None:
+        project.discovery_questions = [q.model_dump(mode="json") for q in req.discovery_questions]
+    if req.discovery_answers is not None:
+        project.discovery_answers = [a.model_dump(mode="json") for a in req.discovery_answers]
+    await db.commit()
+    await db.refresh(project)
+    count = await ProjectRepository(db).count_versions(project.id)
+    saved = await CanvasRepository(db).saved_at([project.id])
+    owner = await db.get(User, project.user_id) if project.user_id else None
+    return _project_response(
+        project,
+        count,
+        saved.get(project.id),
+        owner_username=owner.username if owner else None,
+        access_role=role,
     )
 
 
@@ -444,7 +560,7 @@ async def conduct_interview(
 @router.post(
     "/discovery",
     response_model=InterviewResponse,
-    summary="Select the next relevant architecture discovery question",
+    summary="Analyze the app description like a senior system designer and return 5-15 unique gap questions",
 )
 async def conduct_discovery(
     req: InterviewRequest,
@@ -452,7 +568,7 @@ async def conduct_discovery(
     _user: User | None = Depends(get_actor_user),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> InterviewResponse:
-    return planner_service.discover(req)
+    return await planner_service.discover_senior_designer(req)
 
 
 # ---------------------------------------------------------------------------
@@ -554,8 +670,8 @@ async def redesign(
 )
 async def list_design_versions(
     project_id: uuid.UUID,
-    user: User | None = Depends(get_actor_user),
-    session_hash: str | None = Depends(get_demo_session_hash),
+    user: User | None = Depends(get_optional_actor_user),
+    session_hash: str | None = Depends(get_optional_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> list[DesignVersionResponse]:
@@ -576,8 +692,8 @@ async def list_design_versions(
 )
 async def get_latest_design_version(
     project_id: uuid.UUID,
-    user: User | None = Depends(get_actor_user),
-    session_hash: str | None = Depends(get_demo_session_hash),
+    user: User | None = Depends(get_optional_actor_user),
+    session_hash: str | None = Depends(get_optional_demo_session_hash),
     db: AsyncSession = Depends(get_db),
     planner_service: PlannerService = Depends(get_planner_service),
 ) -> DesignVersionResponse:

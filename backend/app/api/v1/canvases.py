@@ -10,6 +10,8 @@ from app.core.security import (
     enforce_ip_rate_limit,
     get_actor_user,
     get_demo_session_hash,
+    get_optional_actor_user,
+    get_optional_demo_session_hash,
     resolve_project_access,
 )
 from app.models.project import Project, ProjectCanvas, User
@@ -74,8 +76,8 @@ async def create_canvas(
 @router.get("/{project_id}/canvas", response_model=CanvasResponse)
 async def get_canvas(
     project_id: uuid.UUID,
-    user: User | None = Depends(get_actor_user),
-    session_hash: str | None = Depends(get_demo_session_hash),
+    user: User | None = Depends(get_optional_actor_user),
+    session_hash: str | None = Depends(get_optional_demo_session_hash),
     db: AsyncSession = Depends(get_db),
 ) -> CanvasResponse:
     project, _ = await resolve_project_access(

@@ -18,9 +18,11 @@ from app.models.project import User
 from app.schemas.auth import (
     AuthProvidersResponse,
     AuthSessionResponse,
+    LoginRequest,
     MagicLinkRequest,
     MagicLinkRequestResponse,
     MagicLinkVerifyRequest,
+    SignupRequest,
     UsernameUpdateRequest,
     UserResponse,
 )
@@ -73,6 +75,42 @@ async def set_username(
 ) -> UserResponse:
     updated = await AuthService.set_username(db, user, req.username)
     return _user_response(updated)
+
+
+@router.post("/signup", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
+async def signup(
+    req: SignupRequest,
+    response: Response,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> AuthSessionResponse:
+    user = await AuthService.signup_with_password(
+        db,
+        email=req.email,
+        username=req.username,
+        password=req.password,
+        display_name=req.display_name,
+    )
+    token = AuthService.issue_session_token(user)
+    _set_session_cookie(response, token)
+    return AuthSessionResponse(user=_user_response(user), access_token=token)
+
+
+@router.post("/login", response_model=AuthSessionResponse)
+async def login(
+    req: LoginRequest,
+    response: Response,
+    _rate: None = Depends(enforce_ip_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> AuthSessionResponse:
+    user = await AuthService.login_with_password(
+        db,
+        identifier=req.identifier,
+        password=req.password,
+    )
+    token = AuthService.issue_session_token(user)
+    _set_session_cookie(response, token)
+    return AuthSessionResponse(user=_user_response(user), access_token=token)
 
 
 @router.post("/dev-login", response_model=AuthSessionResponse)
